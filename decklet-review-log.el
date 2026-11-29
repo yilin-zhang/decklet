@@ -227,7 +227,7 @@ nil when the log file cannot be read."
                                 lines since
                                 (and reusable (plist-get cache :records))))))))))
 
-(defun decklet-review-log-ratings-since (cutoff)
+(defun decklet-review-log--ratings-since (cutoff)
   "Return the rated records logged at or after the time CUTOFF.
 Each record is a plist with the keys of a `rated' log line, such as
 `:card_id' and `:pre_effective_state'.  Voided ratings are left out.

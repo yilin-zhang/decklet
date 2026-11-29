@@ -172,7 +172,7 @@ reuse the queue so counter refreshes do not reshuffle cards."
          ;; ((:card-id 7 :effective-state :new :added "..." ...) ...)
          (due-cards (decklet-db--due-items now))
          ;; ((:kind "rated" :card_id 7 :pre_effective_state "new" ...) ...)
-         (ratings-today (decklet-review-log-ratings-since day-start))
+         (ratings-today (decklet-review-log--ratings-since day-start))
          ;; ((:match FILTER-FN :ops (OP-FN ...) :spread nil) ...)
          (groups (decklet-queue--compile-order decklet-review-order))
          ;; #s(hash-table data (7 ("botany") 8 nil ...)), or nil if no rule checks tags

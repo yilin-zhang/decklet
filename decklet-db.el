@@ -85,7 +85,6 @@ Text is normalized when written, so it is taken as stored."
                 (make-directory dir t))
               (setq conn (sqlite-open db-file)))
             (sqlite-execute conn "PRAGMA journal_mode = TRUNCATE;")
-            (sqlite-execute conn "PRAGMA foreign_keys = ON;")
             (sqlite-execute conn
                             "CREATE TABLE IF NOT EXISTS cards (
                                card_id     INTEGER PRIMARY KEY,
@@ -182,31 +181,34 @@ outermost form exits."
                    "Decklet disconnected"
                  "Decklet already disconnected")))))
 
+(defun decklet-db-select (sql &optional values)
+  "Run read-only SQL against the Decklet database and return the rows.
+VALUES is an optional list of bind parameters passed to `sqlite-select'.
+Wrap one-shot calls outside a session in `decklet-with-db'."
+  (sqlite-select (decklet-db--ensure) sql values))
+
 (defun decklet-db--select-card-row-by-word (word)
   "Return the card row for WORD or nil."
-  (let ((conn (decklet-db--ensure)))
-    (decklet-db--normalize-row
-     (car (sqlite-select conn
-                         (format "SELECT %s FROM cards WHERE word = ?;"
-                                 decklet-db--card-columns)
-                         (list word))))))
+  (decklet-db--normalize-row
+   (car (decklet-db-select
+         (format "SELECT %s FROM cards WHERE word = ?;"
+                 decklet-db--card-columns)
+         (list word)))))
 
 (defun decklet-db--select-card-row (card-id)
   "Return the card row for CARD-ID or nil."
-  (let ((conn (decklet-db--ensure)))
-    (decklet-db--normalize-row
-     (car (sqlite-select conn
-                         (format "SELECT %s FROM cards WHERE card_id = ?;"
-                                 decklet-db--card-columns)
-                         (list card-id))))))
+  (decklet-db--normalize-row
+   (car (decklet-db-select
+         (format "SELECT %s FROM cards WHERE card_id = ?;"
+                 decklet-db--card-columns)
+         (list card-id)))))
 
 (defun decklet-db--card-exists-p (card-id)
   "Return non-nil when CARD-ID has a row, without fetching the row."
-  (let ((conn (decklet-db--ensure)))
-    (and (sqlite-select conn
-                        "SELECT 1 FROM cards WHERE card_id = ? LIMIT 1;"
-                        (list card-id))
-         t)))
+  (and (decklet-db-select
+        "SELECT 1 FROM cards WHERE card_id = ? LIMIT 1;"
+        (list card-id))
+       t))
 
 (defun decklet-db--require-card-row (card-id)
   "Return the card row for CARD-ID, or signal a user error."
@@ -218,10 +220,9 @@ outermost form exits."
 FIELD is interpolated into SQL; only `word', `hint', and `back' are accepted."
   (unless (memq field '(word hint back))
     (error "Unsupported card field: %S" field))
-  (let ((conn (decklet-db--ensure)))
-    (caar (sqlite-select conn
-                         (format "SELECT %s FROM cards WHERE card_id = ?;" field)
-                         (list card-id)))))
+  (caar (decklet-db-select
+         (format "SELECT %s FROM cards WHERE card_id = ?;" field)
+         (list card-id))))
 
 (defun decklet-db--update-card-text-field (card-id field value)
   "Set text FIELD of CARD-ID to VALUE, already normalized by the caller.
@@ -286,8 +287,7 @@ The row's word, hint, back and tags are left alone."
 (defun decklet-db--tag-map ()
   "Return a hash table mapping every existing card id to its current tags."
   (let ((table (make-hash-table :test 'eql)))
-    (dolist (row (sqlite-select (decklet-db--ensure)
-                                "SELECT card_id, tags FROM cards;"))
+    (dolist (row (decklet-db-select "SELECT card_id, tags FROM cards;"))
       (puthash (car row) (json-parse-string (cadr row) :array-type 'list) table))
     table))
 
@@ -303,8 +303,7 @@ across Emacs sessions; see `decklet--mint-monotonic-id'."
   (decklet--mint-monotonic-id
    'decklet-db--last-card-id
    (lambda ()
-     (caar (sqlite-select
-            (decklet-db--ensure)
+     (caar (decklet-db-select
             "SELECT COALESCE(MAX(card_id), 0) FROM cards;")))))
 
 (defun decklet-db--update-word (card-id new-word)
@@ -333,15 +332,14 @@ across Emacs sessions; see `decklet--mint-monotonic-id'."
 
 (defun decklet-db--select-card-rows (&optional filter)
   "Return cards filtered by FILTER, ordered by word."
-  (let ((conn (decklet-db--ensure)))
-    (pcase-let ((`(,where . ,params) (decklet-db--filter-sql filter)))
-      (mapcar
-       #'decklet-db--normalize-row
-       (sqlite-select conn
-                      (concat (format "SELECT %s FROM cards" decklet-db--card-columns)
-                              where
-                              " ORDER BY word;")
-                      params)))))
+  (pcase-let ((`(,where . ,params) (decklet-db--filter-sql filter)))
+    (mapcar
+     #'decklet-db--normalize-row
+     (decklet-db-select
+      (concat (format "SELECT %s FROM cards" decklet-db--card-columns)
+              where
+              " ORDER BY word;")
+      params))))
 
 (defun decklet-db--row->card-meta (row)
   "Convert card plist ROW into a `decklet-card-meta' instance."
@@ -376,8 +374,7 @@ never reviewed."
   (let* ((now-ts (decklet--now now))
          (day-start (decklet--now (decklet-day-start-time now)))
          (day-end (decklet--now (decklet--next-day-start-time now)))
-         (rows (sqlite-select
-                (decklet-db--ensure)
+         (rows (decklet-db-select
                 "SELECT card_id, word, due, added_date, last_review,
                         stability, difficulty, state
                    FROM cards
@@ -411,8 +408,7 @@ never reviewed."
   ;; Only intraday learning/relearning cards can come due later today;
   ;; interday cards are already due for the whole day.
   (let ((now (or time (current-time))))
-    (caar (sqlite-select
-           (decklet-db--ensure)
+    (caar (decklet-db-select
            "SELECT MIN(due) FROM cards
              WHERE archived_at IS NULL
                AND last_review IS NOT NULL
@@ -429,43 +425,11 @@ never reviewed."
 
 (defun decklet-db--reviewed-count (start end)
   "Return the number of active cards last reviewed between START and END."
-  (caar (sqlite-select
-         (decklet-db--ensure)
+  (caar (decklet-db-select
          "SELECT COUNT(*) FROM cards
            WHERE archived_at IS NULL
              AND last_review >= ? AND last_review < ?;"
          (list (decklet--now start) (decklet--now end)))))
-
-;; Calendar queries
-
-(defun decklet-db-due-counts-by-date (day-start cutoff)
-  "Return due-card counts between the times DAY-START and CUTOFF.
-The result is a plist of :rows, a list of (DATE-STRING COUNT), and
-:overdue, the number of cards due before DAY-START."
-  (let* ((conn (decklet-db--ensure))
-         (day-start-ts (decklet--now day-start))
-         (cutoff-ts (decklet--now cutoff))
-         (offset (format "%+d hours"
-                         (- (decklet--clamp decklet-day-rollover-hour 0 23))))
-         (rows (sqlite-select
-                conn
-                "SELECT date(due, 'localtime', ?) AS due_date, COUNT(*)
-                 FROM cards
-                 WHERE archived_at IS NULL
-                   AND last_review IS NOT NULL
-                   AND due >= ?
-                   AND due < ?
-                 GROUP BY due_date;"
-                (list offset day-start-ts cutoff-ts)))
-         (overdue-count
-          (caar (sqlite-select
-                 conn
-                 "SELECT COUNT(*) FROM cards
-                  WHERE archived_at IS NULL
-                    AND last_review IS NOT NULL
-                    AND due < ?;"
-                 (list day-start-ts)))))
-    (list :rows rows :overdue overdue-count)))
 
 ;; Maintenance command
 

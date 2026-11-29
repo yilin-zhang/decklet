@@ -8,6 +8,7 @@ real examples.
 - [Public API](#public-api)
 - [Lifecycle hooks](#lifecycle-hooks)
 - [Example: per-card image sidecar](#example-per-card-image-sidecar)
+- [Database schema](#database-schema)
 - [Review Log](#review-log)
 - [Testing and CI](#testing-and-ci)
 
@@ -30,8 +31,7 @@ real examples.
 | `(decklet-list-words &optional FILTER)` | words matching `all` (default, active cards), `review`, `learning`, or `archived` |
 | `(decklet-list-cards &optional FILTER)` | card plists matching `all` (default, active cards), `review`, `learning`, or `archived`, in the same shape as `decklet-get-card` |
 | `(decklet-queue-due-card-ids)` | card ids currently due according to `decklet-review-order` |
-| `(decklet-db-due-counts-by-date DAY-START CUTOFF)` | plist `(:rows :overdue)`; `:rows` is `((DATE-STRING COUNT) ...)` in range, `:overdue` counts cards due before `DAY-START` |
-| `(decklet-review-log-ratings-since CUTOFF)` | non-voided `rated` records at or after `CUTOFF`, newest first; fields match [Review Log](#review-log) |
+| `(decklet-db-select SQL &optional VALUES)` | rows from a read-only SQL query against `cards` (see [Database schema](#database-schema)) |
 
 ### Mutating cards
 
@@ -211,6 +211,32 @@ shows `[IMG]` during review:
 
 For word-dependent sidecars such as pronunciation audio, hook
 `decklet-cards-renamed-functions` too.
+
+## Database schema
+
+`(decklet-db-select SQL &optional VALUES)` runs a read-only `sqlite-select`
+against the active database connection inside `decklet-with-db`. Keep all
+writes on the [mutating API](#mutating-cards) so hooks, normalization, and
+the review log stay consistent.
+
+The `cards` table holds one row per card (`card_id` is the primary key,
+`word` is unique, and `due` is indexed):
+
+| Column | Type | Meaning |
+|---|---|---|
+| `card_id` | `INTEGER` | Stable card id (primary key). |
+| `word` | `TEXT` | Normalized card word (unique). |
+| `hint` | `TEXT` | Optional hint text, or null. |
+| `back` | `TEXT` | Optional card back text, or null. |
+| `added_date` | `TEXT` | UTC ISO 8601 timestamp (`YYYY-MM-DDTHH:MM:SSZ`). |
+| `last_review` | `TEXT` | UTC timestamp of last rating, or null for new cards. |
+| `due` | `TEXT` | UTC timestamp when the card is next due. |
+| `archived_at` | `TEXT` | UTC timestamp when archived, or null for active cards. |
+| `state` | `TEXT` | FSRS state string (`"learning"`, `"review"`, or `"relearning"`). |
+| `step` | `INTEGER` | Current learning step, or null. |
+| `stability` | `REAL` | FSRS stability in days, or null for new cards. |
+| `difficulty` | `REAL` | FSRS difficulty, or null for new cards. |
+| `tags` | `TEXT` | JSON array of tag strings (default `'[]'`). |
 
 ## Review Log
 
