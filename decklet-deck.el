@@ -100,14 +100,13 @@ Empty text is a `user-error'."
   (let ((tags nil))
     (maphash (lambda (_id names) (setq tags (append names tags)))
              (decklet-db--tag-map))
-    (decklet-normalize-tags tags)))
+    (sort (delete-dups tags) #'string<)))
 
 (defun decklet-set-card-tags (card-id tags)
   "Replace CARD-ID's TAGS and return their normalized value.
 Emit a field-updated event only when the tags changed."
-  (let ((old (decklet-get-card-tags card-id))
+  (let ((old (plist-get (decklet-db--require-card-row card-id) :tags))
         (new (decklet-normalize-tags tags)))
-    (decklet-db--require-card-row card-id)
     (unless (equal old new)
       (decklet-db--update-tags card-id new)
       (decklet-fire-one-card-event 'decklet-cards-field-updated-functions
@@ -158,8 +157,6 @@ PRIOR-GRADE, when non-nil, is the rating being replaced."
   (let* ((new-meta (decklet--update-meta-with-grade old-meta grade))
          (log-id (decklet-review-log-append-rated
                   word card-id grade old-meta new-meta)))
-    (unless log-id
-      (user-error "Could not write rating to the review log"))
     ;; Only a failed DB write voids the log record.  Once the write has
     ;; landed the rating stands, even if a later step fails.
     (condition-case err

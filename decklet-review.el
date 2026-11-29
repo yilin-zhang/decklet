@@ -528,18 +528,18 @@ The due and new figures count what is left to hand out today."
 (defun decklet-review-component-daily-goal ()
   "Return the daily goal banner for the review buffer."
   (when (and decklet-review-daily-goal (> decklet-review-daily-goal 0))
-    (if (decklet-review--daily-goal-reached-p)
-        (propertize "DAILY GOAL REACHED" 'face 'decklet-review-state-goal-face)
-      (let* ((n-reviewed (plist-get decklet-review--counter :reviewed))
-             (goal-progress (/ (float n-reviewed) decklet-review-daily-goal))
-             (steps (max 0 decklet-review-daily-goal-progress-steps))
-             (n-clicks-completed (decklet--clamp (round (* goal-progress steps)) 0 steps))
-             (percentage (format "%.2f%%" (* 100 goal-progress)))
-             (progress-bar (concat
-                            (make-string n-clicks-completed ?█)
-                            (make-string (- steps n-clicks-completed) ?░))))
-        (list (propertize percentage 'face 'decklet-review-state-progress-face)
-              (propertize progress-bar 'face 'decklet-review-state-progress-face))))))
+    (let ((n-reviewed (plist-get decklet-review--counter :reviewed)))
+      (if (>= n-reviewed decklet-review-daily-goal)
+          (propertize "DAILY GOAL REACHED" 'face 'decklet-review-state-goal-face)
+        (let* ((goal-progress (/ (float n-reviewed) decklet-review-daily-goal))
+               (steps (max 0 decklet-review-daily-goal-progress-steps))
+               (n-clicks-completed (round (* goal-progress steps)))
+               (percentage (format "%.2f%%" (* 100 goal-progress)))
+               (progress-bar (concat
+                              (make-string n-clicks-completed ?█)
+                              (make-string (- steps n-clicks-completed) ?░))))
+          (list (propertize percentage 'face 'decklet-review-state-progress-face)
+                (propertize progress-bar 'face 'decklet-review-state-progress-face)))))))
 
 (defun decklet-review--make-rating-option (command label meta grade undo-grade)
   "Return the option string for COMMAND, labeled LABEL.
@@ -614,12 +614,11 @@ returned something."
 
 (defun decklet-review--hide-cursor ()
   "Hide the cursor and hl-line in the review buffer window."
-  (when (eq major-mode 'decklet-review-mode)
-    (setq-local cursor-type nil)
-    (when (boundp 'hl-line-mode)
-      (hl-line-mode -1))
-    (when (boundp 'global-hl-line-mode)
-      (setq-local global-hl-line-mode nil))))
+  (setq-local cursor-type nil)
+  (when (boundp 'hl-line-mode)
+    (hl-line-mode -1))
+  (when (boundp 'global-hl-line-mode)
+    (setq-local global-hl-line-mode nil)))
 
 (defun decklet-review--render-buffer (&optional keep-position)
   "Render the review buffer.

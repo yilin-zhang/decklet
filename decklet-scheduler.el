@@ -87,7 +87,7 @@ Set to nil to disable relearning steps."
 The result is one of `:new', `:learning', `:relearning', or `:review'."
   (if (null last-review)
       :new
-    (pcase (decklet--normalize-fsrs-state state)
+    (pcase state
       (:learning :learning)
       (:relearning :relearning)
       (_ :review))))
@@ -128,17 +128,19 @@ The result is one of `:new', `:learning', `:relearning', or `:review'."
 
 (defun decklet-fsrs-state-string (state)
   "Return the serialized string representation of STATE."
-  (when state
-    (substring (symbol-name state) 1)))
+  (substring (symbol-name state) 1))
 
 (defun decklet--rollover-time-on-relative-date (time day-offset)
   "Return rollover time DAY-OFFSET calendar days from TIME's local date."
+  (unless (and (integerp decklet-day-rollover-hour)
+               (<= 0 decklet-day-rollover-hour 23))
+    (user-error "`decklet-day-rollover-hour' must be an integer between 0 and 23, got %S"
+                decklet-day-rollover-hour))
   (let* ((decoded (decode-time time))
          (day (+ (nth 3 decoded) day-offset))
          (month (nth 4 decoded))
-         (year (nth 5 decoded))
-         (rollover (decklet--clamp decklet-day-rollover-hour 0 23)))
-    (encode-time 0 0 rollover day month year)))
+         (year (nth 5 decoded)))
+    (encode-time 0 0 decklet-day-rollover-hour day month year)))
 
 (defun decklet-day-start-time (&optional time)
   "Return the start time of the review day containing TIME."
@@ -164,21 +166,14 @@ The result is one of `:new', `:learning', `:relearning', or `:review'."
 (defun decklet--card-meta->fsrs-card (meta)
   "Create an FSRS card from card META.
 META's `card-id' is used directly as the FSRS card id."
-  (let* ((raw-state (decklet--normalize-fsrs-state
-                     (decklet-card-meta-state meta)))
-         ;; Never-reviewed cards use `:new' for display, `:learning' in FSRS.
-         (state (cond
-                 ((eq raw-state :new) :learning)
-                 ((memq raw-state '(:learning :review :relearning)) raw-state)
-                 (t (error "Invalid FSRS state: %S" raw-state)))))
-    (fsrs-make-card
-     :card-id (decklet-card-meta-card-id meta)
-     :state state
-     :step (decklet-card-meta-step meta)
-     :stability (decklet-card-meta-stability meta)
-     :difficulty (decklet-card-meta-difficulty meta)
-     :due (decklet-card-meta-due meta)
-     :last-review (decklet-card-meta-last-review meta))))
+  (fsrs-make-card
+   :card-id (decklet-card-meta-card-id meta)
+   :state (decklet-card-meta-state meta)
+   :step (decklet-card-meta-step meta)
+   :stability (decklet-card-meta-stability meta)
+   :difficulty (decklet-card-meta-difficulty meta)
+   :due (decklet-card-meta-due meta)
+   :last-review (decklet-card-meta-last-review meta)))
 
 (defun decklet--review-day-difference (now-time last-review-ts)
   "Return the number of review days from LAST-REVIEW-TS to NOW-TIME."

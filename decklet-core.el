@@ -181,10 +181,6 @@ per-card files kept by extensions."
 
 ;; Utility functions used across modules
 
-(defun decklet--clamp (value min-val max-val)
-  "Clamp VALUE to be between MIN-VAL and MAX-VAL."
-  (min max-val (max min-val value)))
-
 (defun decklet--mint-monotonic-id (counter-sym &optional seed-fn)
   "Return the next id from the counter in COUNTER-SYM.
 The id is the current time in microseconds, or one more than the last

@@ -66,7 +66,7 @@ Text is normalized when written, so it is taken as stored."
             :last-review last-review
             :due due
             :archived-at archived-at
-            :state state
+            :state (decklet--normalize-fsrs-state state)
             :step step
             :stability stability
             :difficulty difficulty
@@ -337,8 +337,7 @@ across Emacs sessions; see `decklet--mint-monotonic-id'."
 (defun decklet-db--row->card-meta (row)
   "Convert card plist ROW into a `decklet-card-meta' instance."
   (when row
-    (pcase-let* (((map :card-id :added :last-review :due :state :step :stability :difficulty) row)
-                 (state (decklet--normalize-fsrs-state state)))
+    (pcase-let (((map :card-id :added :last-review :due :state :step :stability :difficulty) row))
       (make-decklet-card-meta
        :card-id card-id
        :added-date added

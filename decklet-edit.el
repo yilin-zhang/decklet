@@ -266,13 +266,9 @@ Signal a `user-error' if point is not on a card row."
       (user-error "No card on this line")))
 
 (defun decklet-edit--ensure-not-current (card-ids)
-  "Signal an error if CARD-IDS include the current review card.
-CARD-IDS can be a single card id or a list of card ids."
+  "Signal an error if CARD-IDS include the current review card."
   (let ((current decklet-current-card-id))
-    (when (and current
-               (if (listp card-ids)
-                   (memql current card-ids)
-                 (eql card-ids current)))
+    (when (and current (memql current card-ids))
       (user-error "Current review word \"%s\" can only be modified in review mode"
                   (decklet-get-card-word current)))))
 
@@ -284,7 +280,6 @@ CARD-IDS can be a single card id or a list of card ids."
             (pcase-let* (((map :card-id :word :hint :tags :back :added :last-review :due
                                :state :stability :difficulty)
                           row)
-                         (state (decklet--normalize-fsrs-state state))
                          (effective-state (decklet-card-effective-state state last-review))
                          (word-face (if (eq decklet-edit--filter 'archived)
                                         'decklet-edit-word-archived-face
@@ -343,7 +338,7 @@ CARD-IDS can be a single card id or a list of card ids."
 
 (defun decklet-edit--prune-marks (entries)
   "Drop marks whose card id is no longer present in ENTRIES."
-  (when (and decklet-edit--marked (> (hash-table-count decklet-edit--marked) 0))
+  (when (> (hash-table-count decklet-edit--marked) 0)
     (let ((visible (make-hash-table :test 'eql :size (length entries)))
           (stale nil))
       (dolist (entry entries)
@@ -359,7 +354,7 @@ CARD-IDS can be a single card id or a list of card ids."
   "Insert tabulated-list entry ID with COLS and draw mark overlays if marked."
   (let ((beg (point)))
     (tabulated-list-print-entry id cols)
-    (when (and decklet-edit--marked (gethash id decklet-edit--marked))
+    (when (gethash id decklet-edit--marked)
       (save-excursion
         (goto-char beg)
         (decklet-edit--add-mark-overlay)))))
@@ -660,10 +655,9 @@ Accepts any hook signature; arguments are ignored."
   (unless decklet-edit--inhibit-callback-refresh
     (when-let* ((buffer (get-buffer decklet-edit-buffer-name)))
       (with-current-buffer buffer
-        (when (derived-mode-p 'decklet-edit-mode)
-          (if (eq buffer (window-buffer (selected-window)))
-              (decklet-edit-refresh)
-            (setq decklet-edit--refresh-pending t)))))))
+        (if (eq buffer (window-buffer (selected-window)))
+            (decklet-edit-refresh)
+          (setq decklet-edit--refresh-pending t))))))
 
 (defun decklet-edit--flush-pending-refresh (&rest _)
   "Flush a pending refresh when the edit buffer becomes selected."
@@ -676,10 +670,8 @@ Accepts any hook signature; arguments are ignored."
   "Drop deleted cards in EVENTS from marks and refresh the edit buffer."
   (when-let* ((buffer (get-buffer decklet-edit-buffer-name)))
     (with-current-buffer buffer
-      (when (and (derived-mode-p 'decklet-edit-mode)
-                 decklet-edit--marked)
-        (dolist (event events)
-          (remhash (plist-get event :card-id) decklet-edit--marked)))))
+      (dolist (event events)
+        (remhash (plist-get event :card-id) decklet-edit--marked))))
   (decklet-edit--on-card-change))
 
 (add-hook 'decklet-cards-deleted-functions #'decklet-edit--on-cards-deleted)

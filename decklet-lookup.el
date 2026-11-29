@@ -46,19 +46,15 @@ When WORD is nil, prompt for it.
 When PROVIDER is nil, use `decklet-lookup-default-provider'."
   (interactive (list nil nil))
   (decklet-lookup--ensure-providers)
-  (let* ((provider (or provider decklet-lookup-default-provider))
-         (url-template (and provider
-                            (not (string-empty-p provider))
-                            (cdr (assoc provider decklet-lookup-providers)))))
-    (cond
-     ((or (null provider) (string-empty-p provider))
+  (let ((provider (or provider decklet-lookup-default-provider)))
+    (when (or (null provider) (string-empty-p provider))
       (user-error "No default lookup provider; set `decklet-lookup-default-provider' or use `decklet-lookup-with-provider'"))
-     ((null url-template)
-      (user-error "Unknown lookup provider `%s'" provider))
-     (t
+    (let ((url-template (cdr (assoc provider decklet-lookup-providers))))
+      (unless url-template
+        (user-error "Unknown lookup provider `%s'" provider))
       (let ((word (or word (decklet-prompt-word "Lookup word: "))))
         (browse-url (string-replace "%s" (url-hexify-string word) url-template))
-        (run-hooks 'decklet-lookup-hook))))))
+        (run-hooks 'decklet-lookup-hook)))))
 
 (defun decklet-lookup-with-provider (word &optional provider)
   "Lookup WORD using a selected PROVIDER.

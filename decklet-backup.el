@@ -232,10 +232,7 @@ Registered by the review and edit modules on their session hooks."
            (selection (decklet-backup--read-backup-choice choices default))
            (backup-file (cdr (assoc selection choices)))
            (review-log-backup
-            (and backup-file
-                 (decklet-backup--matching-review-log-backup backup-file))))
-      (unless backup-file
-        (user-error "No backup selected"))
+            (decklet-backup--matching-review-log-backup backup-file)))
       (unless review-log-backup
         (user-error "The selected database backup has no matching review log"))
       (when (decklet-db--session-buffers)
@@ -253,8 +250,7 @@ Registered by the review and edit modules on their session hooks."
                                  (file-name-nondirectory backup-file)
                                  db-file))
         ;; Release the file before replacing it.
-        (when decklet-db--conn
-          (decklet-db--disconnect))
+        (decklet-db--disconnect)
         (run-hooks 'decklet-db-pre-connect-hook)
         (unwind-protect
             (progn

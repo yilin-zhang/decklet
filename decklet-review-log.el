@@ -37,29 +37,33 @@ treat the file as append-only and parse it one JSON object per line."
 ;; Low-level writer
 
 (defun decklet-review-log--append-line (record)
-  "Append RECORD plist as one JSONL line to `decklet-review-log-file'.
-Return non-nil on success.  A failed write is reported with `message'
-and returns nil."
+  "Append RECORD plist as one JSONL line to `decklet-review-log-file'."
+  (let ((log-file (decklet-review-log-file)))
+    (when-let* ((dir (file-name-directory log-file)))
+      (make-directory dir t))
+    (let* ((file (file-truename log-file))
+           (size (file-attribute-size (file-attributes file)))
+           ;; Guard against a prior truncated line swallowing the next record.
+           (needs-newline
+            (and size (> size 0)
+                 (with-temp-buffer
+                   (set-buffer-multibyte nil)
+                   (insert-file-contents-literally file nil (1- size) size)
+                   (/= (char-after (point-min)) ?\n))))
+           (json (json-serialize record :null-object nil)))
+      (with-temp-buffer
+        (when needs-newline (insert "\n"))
+        (insert json "\n")
+        (let ((coding-system-for-write 'utf-8-unix))
+          (write-region (point-min) (point-max)
+                        log-file t 'no-message))))))
+
+(defun decklet-review-log--append-line-best-effort (record)
+  "Append RECORD as one JSONL line, reporting any failure with `message'.
+Return non-nil on success and nil on failure."
   (condition-case err
-      (let ((log-file (decklet-review-log-file)))
-        (when-let* ((dir (file-name-directory log-file)))
-          (make-directory dir t))
-        (let* ((file (file-truename log-file))
-               (size (file-attribute-size (file-attributes file)))
-               ;; Guard against a prior truncated line swallowing the next record.
-               (needs-newline
-                (and size (> size 0)
-                     (with-temp-buffer
-                       (set-buffer-multibyte nil)
-                       (insert-file-contents-literally file nil (1- size) size)
-                       (/= (char-after (point-min)) ?\n))))
-               (json (json-serialize record :null-object nil)))
-          (with-temp-buffer
-            (when needs-newline (insert "\n"))
-            (insert json "\n")
-            (let ((coding-system-for-write 'utf-8-unix))
-              (write-region (point-min) (point-max)
-                            log-file t 'no-message))))
+      (progn
+        (decklet-review-log--append-line record)
         t)
     (error
      (message "Decklet: failed to write review log: %s"
@@ -71,8 +75,7 @@ and returns nil."
 (defun decklet-review-log-append-rated (word card-id grade old-meta new-meta)
   "Append a rated event to the review log and return its record id.
 WORD and CARD-ID identify the card, GRADE is 1-4, and OLD-META and
-NEW-META are the card meta before and after the rating.  Return nil
-if the write fails."
+NEW-META are the card meta before and after the rating."
   (let* ((now-str (or (decklet-card-meta-last-review new-meta) (decklet--now)))
          (record-id (decklet--mint-monotonic-id
                      'decklet-review-log--next-record-id))
@@ -99,21 +102,21 @@ if the write fails."
                            (/ (decklet--timestamp-difference now-str last-review)
                               86400.0)
                          0.0))))
-    (and (decklet-review-log--append-line record)
-         record-id)))
+    (decklet-review-log--append-line record)
+    record-id))
 
 (defun decklet-review-log-append-void (voided-record-id)
   "Append a void event that nullifies VOIDED-RECORD-ID.
 Consumers skip any rated record whose `id' appears as a void's
 `voids' field."
-  (decklet-review-log--append-line
+  (decklet-review-log--append-line-best-effort
    (list :kind "void"
          :voids voided-record-id
          :t (decklet--now))))
 
 (defun decklet-review-log-append-rename (card-id old-word new-word)
   "Append a rename event for CARD-ID from OLD-WORD to NEW-WORD."
-  (decklet-review-log--append-line
+  (decklet-review-log--append-line-best-effort
    (list :kind "rename"
          :card_id card-id
          :old old-word
