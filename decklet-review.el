@@ -27,6 +27,15 @@
 
 ;; Parameters
 
+(defcustom decklet-review-queue-function #'decklet-queue-due-card-ids
+  "Function returning the list of card ids to review.
+Called with no arguments.  Defaults to `decklet-queue-due-card-ids',
+which follows `decklet-review-order'.  Bind dynamically around
+`decklet-review' to run a session over a custom queue; the review
+buffer captures that function for the rest of the session."
+  :type 'function
+  :group 'decklet-review)
+
 (defcustom decklet-review-daily-goal nil
   "Number of words to review per day.
 When nil, disable daily goal tracking and related UI."
@@ -402,9 +411,17 @@ FIXED-OUTPUTS is centered vertically in the window."
             (apply #'max (mapcar #'decklet--string-max-line-width content)))
       (decklet-review--center-vertically fixed floating))))
 
+(defun decklet-review--buffer ()
+  "Return the live Decklet review buffer, or nil."
+  (cl-find-if (lambda (buffer)
+                (with-current-buffer buffer
+                  (derived-mode-p 'decklet-review-mode)))
+              (buffer-list)))
+
 (defun decklet-review--setup-buffer ()
   "Set up the review buffer."
-  (let ((buffer (get-buffer-create decklet-review-buffer-name)))
+  (let ((buffer (or (decklet-review--buffer)
+                    (get-buffer-create decklet-review-buffer-name))))
     (with-current-buffer buffer
       (let ((inhibit-read-only t))
         (erase-buffer)
@@ -434,18 +451,18 @@ FIXED-OUTPUTS is centered vertically in the window."
 
 (defun decklet-review--refresh-visible (&rest _args)
   "Refresh the review buffer if it is visible in a window."
-  (when (and decklet-current-card-id
-             (get-buffer-window decklet-review-buffer-name 'visible))
-    (decklet-review--render-buffer t)))
+  (when-let* ((buffer (and decklet-current-card-id (decklet-review--buffer))))
+    (when (get-buffer-window buffer 'visible)
+      (decklet-review--render-buffer t))))
 
 (defun decklet-review--on-window-resize (&rest _args)
   "Redraw the review buffer if its visible window size or text scale changed."
-  (when decklet-current-card-id
-    (when-let* ((window (get-buffer-window decklet-review-buffer-name 'visible)))
-      (with-current-buffer (window-buffer window)
-        (unless (equal (decklet-review--layout-key window)
-                       decklet-review--last-layout)
-          (decklet-review--render-buffer t))))))
+  (when-let* ((buffer (and decklet-current-card-id (decklet-review--buffer)))
+              (window (get-buffer-window buffer 'visible)))
+    (with-current-buffer buffer
+      (unless (equal (decklet-review--layout-key window)
+                     decklet-review--last-layout)
+        (decklet-review--render-buffer t)))))
 
 (defun decklet-review--enable-resize-refresh ()
   "Enable refresh hooks for window resize."
@@ -480,7 +497,7 @@ FIXED-OUTPUTS is centered vertically in the window."
                          (setq decklet-review--hint-timer nil
                                decklet-review--state-display-hint t)
                          (when (and decklet-current-card-id
-                                    (get-buffer decklet-review-buffer-name))
+                                    (decklet-review--buffer))
                            (decklet-review--render-buffer t)))))))
 
 (defun decklet-review-component-title ()
@@ -607,40 +624,41 @@ returned something."
 (defun decklet-review--render-buffer (&optional keep-position)
   "Render the review buffer.
 When KEEP-POSITION is non-nil, preserve the window scroll and point."
-  (with-current-buffer (get-buffer decklet-review-buffer-name)
-    (when decklet-review-hide-cursor
-      (decklet-review--hide-cursor))
-    (let* ((card (and decklet-current-card-id
-                      (decklet-get-card decklet-current-card-id)))
-           ;; An undone card is re-rated from its state before the rating,
-           ;; while the DB already holds the rated state.  Render from the
-           ;; earlier state, so the intervals shown match what a grade does.
-           (decklet-review--render-card
-            (if-let* ((entry (decklet-review--trail-current-entry))
-                      (pre-meta (plist-get entry :pre-meta)))
-                (plist-put (copy-sequence card) :meta pre-meta)
-              card))
-           (window (get-buffer-window (current-buffer) 0))
-           (saved-point (when (and keep-position window) (window-point window)))
-           (saved-start (when (and keep-position window) (window-start window)))
-           (render (lambda ()
-                     (let ((inhibit-read-only t))
-                       (erase-buffer)
-                       (insert (decklet-review--render-components))))))
-      ;; Render using the review window so centering uses its dimensions.
-      (if window
-          (progn
-            (setq decklet-review--last-layout (decklet-review--layout-key window))
-            (with-selected-window window (funcall render)))
-        (funcall render))
-      (if (plist-get decklet-review--render-card :hint)
-          (decklet-review--start-hint-timer)
-        (decklet-review--cancel-hint-timer))
-      (if (and keep-position window)
-          (progn
-            (set-window-point window (min saved-point (point-max)))
-            (set-window-start window saved-start t))
-        (goto-char (point-min))))))
+  (when-let* ((buffer (decklet-review--buffer)))
+    (with-current-buffer buffer
+      (when decklet-review-hide-cursor
+        (decklet-review--hide-cursor))
+      (let* ((card (and decklet-current-card-id
+                        (decklet-get-card decklet-current-card-id)))
+             ;; An undone card is re-rated from its state before the rating,
+             ;; while the DB already holds the rated state.  Render from the
+             ;; earlier state, so the intervals shown match what a grade does.
+             (decklet-review--render-card
+              (if-let* ((entry (decklet-review--trail-current-entry))
+                        (pre-meta (plist-get entry :pre-meta)))
+                  (plist-put (copy-sequence card) :meta pre-meta)
+                card))
+             (window (get-buffer-window (current-buffer) 0))
+             (saved-point (when (and keep-position window) (window-point window)))
+             (saved-start (when (and keep-position window) (window-start window)))
+             (render (lambda ()
+                       (let ((inhibit-read-only t))
+                         (erase-buffer)
+                         (insert (decklet-review--render-components))))))
+        ;; Render using the review window so centering uses its dimensions.
+        (if window
+            (progn
+              (setq decklet-review--last-layout (decklet-review--layout-key window))
+              (with-selected-window window (funcall render)))
+          (funcall render))
+        (if (plist-get decklet-review--render-card :hint)
+            (decklet-review--start-hint-timer)
+          (decklet-review--cancel-hint-timer))
+        (if (and keep-position window)
+            (progn
+              (set-window-point window (min saved-point (point-max)))
+              (set-window-start window saved-start t))
+          (goto-char (point-min)))))))
 
 ;; Review flow and rating commands
 
@@ -684,22 +702,32 @@ ACTION is a verb phrase, as in \"No word to ACTION\"."
   (decklet-run-hook-isolated 'decklet-review-next-card-hook)
   (decklet-review--render-buffer))
 
-(defun decklet-review--nothing-due-message ()
+(defvar-local decklet-review--queue-function nil
+  "Queue function captured for the active review buffer.")
+
+(defun decklet-review--nothing-due-message (&optional queue-fn)
   "Return the message explaining why no card is on offer.
-It names a spent daily limit and the wait for the next learning card."
-  (decklet-review--refresh-counter)
-  (let* ((next-due (decklet-db--next-due-time))
-         (wait (and next-due
-                    (format "next card in %s"
-                            (decklet--format-interval
-                             (decklet--timestamp-difference next-due (decklet--now)))))))
-    (cond
-     ((and (plist-get decklet-review--counter :limited) wait)
-      (format "Daily limit reached; %s" wait))
-     ((plist-get decklet-review--counter :limited)
-      "Daily limit reached; the rest of the deck waits until tomorrow")
-     (wait (format "Nothing due right now; %s" wait))
-     (t "No words to review"))))
+QUEUE-FN overrides the active queue function when checking whether the
+default due queue is in use.  For the default queue, the message names
+a spent daily limit and the wait for the next learning card."
+  (let ((queue-fn (or queue-fn
+                      decklet-review--queue-function
+                      decklet-review-queue-function)))
+    (if (not (eq queue-fn #'decklet-queue-due-card-ids))
+        "No more cards"
+      (decklet-review--refresh-counter)
+      (let* ((next-due (decklet-db--next-due-time))
+             (wait (and next-due
+                        (format "next card in %s"
+                                (decklet--format-interval
+                                 (decklet--timestamp-difference next-due (decklet--now)))))))
+        (cond
+         ((and (plist-get decklet-review--counter :limited) wait)
+          (format "Daily limit reached; %s" wait))
+         ((plist-get decklet-review--counter :limited)
+          "Daily limit reached; the rest of the deck waits until tomorrow")
+         (wait (format "Nothing due right now; %s" wait))
+         (t "No words to review"))))))
 
 (defun decklet-review--queue-context ()
   "Return the current learning day and a copy of the review rules."
@@ -714,32 +742,34 @@ It names a spent daily limit and the wait for the next learning card."
   (if (decklet-review--undo-in-progress-p)
       (decklet-review--present-card
        (plist-get (decklet-review--trail-current-entry) :card-id))
-    (unless decklet-review--due-card-ids
-      (setq decklet-review--due-card-ids (decklet-queue--due-card-ids)))
-    (if decklet-review--due-card-ids
-        (decklet-review--present-card (pop decklet-review--due-card-ids))
-      (let ((reason (decklet-review--nothing-due-message)))
-        (decklet-review--cancel-hint-timer)
-        (setq decklet-current-card-id nil)
-        (if (or (null decklet-review--trail-past)
-                (condition-case nil
-                    (y-or-n-p (format "%s. Quit review? " reason))
-                  (quit nil)))
-            (progn
-              (decklet-review-quit)
-              (message "%s" reason))
-          ;; Enter undo on the last card so pressing 1-4 re-rates it
-          ;; instead of grading it a second time.
-          (push (pop decklet-review--trail-past) decklet-review--trail-future)
-          (decklet-review--present-card
-           (plist-get (decklet-review--trail-current-entry) :card-id)))))))
+    (let ((queue-fn (or decklet-review--queue-function
+                        decklet-review-queue-function)))
+      (unless decklet-review--due-card-ids
+        (setq decklet-review--due-card-ids (funcall queue-fn)))
+      (if decklet-review--due-card-ids
+          (decklet-review--present-card (pop decklet-review--due-card-ids))
+        (let ((reason (decklet-review--nothing-due-message queue-fn)))
+          (decklet-review--cancel-hint-timer)
+          (setq decklet-current-card-id nil)
+          (if (or (null decklet-review--trail-past)
+                  (condition-case nil
+                      (y-or-n-p (format "%s. Quit review? " reason))
+                    (quit nil)))
+              (progn
+                (decklet-review-quit)
+                (message "%s" reason))
+            ;; Enter undo on the last card so pressing 1-4 re-rates it
+            ;; instead of grading it a second time.
+            (push (pop decklet-review--trail-past) decklet-review--trail-future)
+            (decklet-review--present-card
+             (plist-get (decklet-review--trail-current-entry) :card-id))))))))
 
 (defun decklet-review-next-card ()
   "Review the next due card.
 When in undo state, confirm the current undone card and advance.
 When current list is empty, re-check for due cards and continue if any exist."
   (interactive nil decklet-review-mode)
-  (unless (get-buffer decklet-review-buffer-name)
+  (unless (decklet-review--buffer)
     (user-error "No active review session"))
   (if (decklet-review--undo-in-progress-p)
       ;; Confirm the undone card by moving its entry back to the past side.
@@ -767,7 +797,7 @@ This runs for `decklet-review-quit' and for a plain `kill-buffer' alike."
 (defun decklet-review-quit ()
   "Quit Decklet review."
   (interactive)
-  (when-let* ((buffer (get-buffer decklet-review-buffer-name)))
+  (when-let* ((buffer (decklet-review--buffer)))
     (when (kill-buffer buffer)
       (message "Review session finished"))))
 
@@ -895,27 +925,29 @@ The original rating stays in the DB until the card is re-rated."
 (defun decklet-review ()
   "Start a review session, restarting if one is already open."
   (interactive)
-  (when-let* ((existing (get-buffer decklet-review-buffer-name)))
+  (when-let* ((existing (decklet-review--buffer)))
     (kill-buffer existing))
-  (decklet-with-db
-    (setq decklet-review--due-card-ids (decklet-queue--due-card-ids))
-    (setq decklet-review--queue-context (decklet-review--queue-context))
-    (if (null decklet-review--due-card-ids)
-        (message "%s" (decklet-review--nothing-due-message))
-      (setq decklet-current-card-id nil
-            decklet-review--trail-past nil
-            decklet-review--trail-future nil)
-      (let ((buffer (decklet-review--setup-buffer))
-            (started nil))
-        (unwind-protect
-            (progn
-              (switch-to-buffer buffer)
-              (run-hooks 'decklet-review-start-hook)
-              (decklet-review--refresh-counter)
-              (decklet-review--advance)
-              (setq started t))
-          (when (and (not started) (buffer-live-p buffer))
-            (kill-buffer buffer)))))))
+  (let ((queue-fn decklet-review-queue-function))
+    (decklet-with-db
+      (setq decklet-review--due-card-ids (funcall queue-fn))
+      (setq decklet-review--queue-context (decklet-review--queue-context))
+      (if (null decklet-review--due-card-ids)
+          (message "%s" (decklet-review--nothing-due-message queue-fn))
+        (setq decklet-current-card-id nil
+              decklet-review--trail-past nil
+              decklet-review--trail-future nil)
+        (let ((buffer (decklet-review--setup-buffer))
+              (started nil))
+          (unwind-protect
+              (progn
+                (switch-to-buffer buffer)
+                (setq decklet-review--queue-function queue-fn)
+                (run-hooks 'decklet-review-start-hook)
+                (decklet-review--refresh-counter)
+                (decklet-review--advance)
+                (setq started t))
+            (when (and (not started) (buffer-live-p buffer))
+              (kill-buffer buffer))))))))
 
 ;; Backup (see `decklet-backup-automatic')
 (add-hook 'decklet-review-start-hook #'decklet-backup-session)
@@ -928,7 +960,7 @@ The original rating stays in the DB until the card is re-rated."
 
 (defun decklet-review--sync-counter ()
   "Refresh counters and redraw when a review session buffer is open."
-  (when (get-buffer decklet-review-buffer-name)
+  (when (decklet-review--buffer)
     (decklet-review--refresh-counter)
     (decklet-review--refresh-visible)))
 
@@ -969,7 +1001,7 @@ pruning individual IDs."
           (unless reset-queue
             (seq-remove (lambda (id) (memql id ids))
                         decklet-review--due-card-ids)))
-    (if (and current-dropped (get-buffer decklet-review-buffer-name))
+    (if (and current-dropped (decklet-review--buffer))
         (progn
           (decklet-review--refresh-counter)
           (decklet-review--advance))

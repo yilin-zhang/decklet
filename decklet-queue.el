@@ -237,7 +237,7 @@ reuse the queue so counter refreshes do not reshuffle cards."
               (cons inputs (list :queue queue :limited limited)))))
     `(:due ,due-cards ,@(cdr decklet-queue--cache))))
 
-(defun decklet-queue--due-card-ids ()
+(defun decklet-queue-due-card-ids ()
   "Return card ids due for review according to `decklet-review-order'."
   (mapcar (lambda (card) (plist-get card :card-id))
           (plist-get (decklet-queue--build) :queue)))

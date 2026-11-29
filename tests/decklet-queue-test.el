@@ -31,7 +31,7 @@
                                    :due (funcall at 0))
       ;; With three review cards, the one new card lands at the
       ;; half-stride offset, away from both ends.
-      (should (equal (decklet-queue--due-card-ids)
+      (should (equal (decklet-queue-due-card-ids)
                      (mapcar #'decklet-test--card-id
                              '("review-a" "review-b" "new-a" "review-c")))))))
 
@@ -48,7 +48,7 @@ later group that would also match."
           (_shared (decklet-queue-test--new "shared" "botany" "medicine"))
           (medical (decklet-queue-test--new "medical" "medicine"))
           (plain (decklet-queue-test--new "plain")))
-      (should (equal (decklet-queue--due-card-ids) (list rose medical plain)))
+      (should (equal (decklet-queue-due-card-ids) (list rose medical plain)))
       (should (= (plist-get (decklet-queue--counts) :new-remaining) 3)))))
 
 (ert-deftest decklet-test-queue-filters-cover-every-state ()
@@ -71,7 +71,7 @@ later group that would also match."
        (decklet-test--add-card-meta "blocked" :state :learning
                                     :timestamp "20250101T000000Z")
        '("botany" "paused"))
-      (should (equal (sort (decklet-queue--due-card-ids) #'<) (sort expected #'<))))))
+      (should (equal (sort (decklet-queue-due-card-ids) #'<) (sort expected #'<))))))
 
 (ert-deftest decklet-test-queue-review-order-validation ()
   "The review-order grammar accepts its documented forms and rejects the rest."
@@ -110,15 +110,15 @@ its slot."
         (decklet-test--add-card-meta word :last-review nil
                                      :timestamp "20250101T000000Z"))
       (decklet-test--log-rated "new" "20250101T000000Z")
-      (should (equal (decklet-queue--due-card-ids)
+      (should (equal (decklet-queue-due-card-ids)
                      (mapcar #'decklet-test--card-id '("new-a" "new-b"))))
       (let ((first (decklet-test--log-rated "new")))
-        (should (equal (decklet-queue--due-card-ids)
+        (should (equal (decklet-queue-due-card-ids)
                        (list (decklet-test--card-id "new-a"))))
         (decklet-test--log-rated "new")
-        (should-not (decklet-queue--due-card-ids))
+        (should-not (decklet-queue-due-card-ids))
         (decklet-review-log-append-void first))
-      (should (equal (decklet-queue--due-card-ids)
+      (should (equal (decklet-queue-due-card-ids)
                      (list (decklet-test--card-id "new-a")))))))
 
 (ert-deftest decklet-test-queue-limit-counts-each-card-once ()
@@ -136,7 +136,7 @@ That holds when its state changes between ratings within the group."
                :t (decklet--now)
                :pre_state state
                :pre_effective_state state)))
-      (should (= 1 (length (decklet-queue--due-card-ids)))))))
+      (should (= 1 (length (decklet-queue-due-card-ids)))))))
 
 (ert-deftest decklet-test-queue-retrospective-budget-and-restart ()
   "Current tags regroup today's history, including after restarting the DB."
@@ -149,14 +149,14 @@ That holds when its state changes between ratings within the group."
            (plant (decklet-queue-test--new "lily" "botany"))
            (medical (decklet-queue-test--new "itis" "medicine")))
       (decklet-rate-card rated 4)
-      (should (equal (decklet-queue--due-card-ids) (list medical)))
+      (should (equal (decklet-queue-due-card-ids) (list medical)))
       (let ((before (decklet-test--read-log)))
         (decklet-set-card-tags rated '("medicine"))
         (should (equal before (decklet-test--read-log))))
-      (should (equal (decklet-queue--due-card-ids) (list plant)))
+      (should (equal (decklet-queue-due-card-ids) (list plant)))
       (should (= (plist-get (decklet-queue--counts) :new-remaining) 1))
       (decklet-db--disconnect)
-      (should (equal (decklet-queue--due-card-ids) (list plant)))
+      (should (equal (decklet-queue-due-card-ids) (list plant)))
       (let ((future (time-add (decklet--next-day-start-time) 60)))
         (should (= (length (plist-get (decklet-queue--build future) :queue)) 2))))))
 
@@ -196,11 +196,11 @@ A daily limit lowers the `-remaining' count and sets `:limited'."
   (decklet-test--with-temp-db
     (let ((decklet-review-order '(((state :new) shuffle (limit 2)))))
       (dotimes (i 8) (decklet-queue-test--new (format "word-%s" i)))
-      (let ((ids (decklet-queue--due-card-ids)))
+      (let ((ids (decklet-queue-due-card-ids)))
         (cl-letf (((symbol-function 'decklet-queue--shuffle)
                    (lambda (_) (error "Unexpected reshuffle"))))
           (should (= (plist-get (decklet-queue--counts) :new-remaining) 2))
-          (should (equal ids (decklet-queue--due-card-ids))))))))
+          (should (equal ids (decklet-queue-due-card-ids))))))))
 
 (provide 'decklet-queue-test)
 ;;; decklet-queue-test.el ends here

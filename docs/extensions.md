@@ -28,6 +28,8 @@ real examples.
 | `(decklet-get-card-word CARD-ID)` | word string or nil |
 | `(decklet-get-card-id-by-word WORD)` | card id or nil |
 | `(decklet-list-words &optional FILTER)` | words matching `all` (default, active cards), `review`, `learning`, or `archived` |
+| `(decklet-list-cards &optional FILTER)` | card plists matching `all` (default, active cards), `review`, `learning`, or `archived`, in the same shape as `decklet-get-card` |
+| `(decklet-queue-due-card-ids)` | card ids currently due according to `decklet-review-order` |
 | `(decklet-db-due-counts-by-date DAY-START CUTOFF)` | plist `(:rows :overdue)`; `:rows` is `((DATE-STRING COUNT) ...)` in range, `:overdue` counts cards due before `DAY-START` |
 | `(decklet-review-log-ratings-since CUTOFF)` | non-voided `rated` records at or after `CUTOFF`, newest first; fields match [Review Log](#review-log) |
 
@@ -51,6 +53,10 @@ Review and edit buffers refresh automatically via the field-updated hook.
 ### Context helpers
 
 - `decklet-current-card-id` holds the active review card id, or nil.
+- `decklet-review-queue-function` is a zero-argument function returning the
+  card ids for `decklet-review` (default `decklet-queue-due-card-ids`). Bind
+  it dynamically around `(decklet-review)` to open a session on a custom
+  queue; the review buffer captures that function for the session.
 - `(decklet-prompt-word &optional PROMPT)` picks a word from the region,
   review card, edit row, or minibuffer.
 

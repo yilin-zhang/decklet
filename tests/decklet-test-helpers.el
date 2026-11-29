@@ -35,6 +35,8 @@ on exit.  BODY can refer to `tmp-dir', the temporary directory."
           (decklet-review-log--scan-cache nil)
           ;; Use the real production default so config regressions are caught.
           (decklet-review-order (default-value 'decklet-review-order))
+          (decklet-review-queue-function
+           (default-value 'decklet-review-queue-function))
           ;; Reset UI state to prevent cross-test pollution.
           (decklet-current-card-id nil)
           (decklet-review--due-card-ids nil)

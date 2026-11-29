@@ -72,6 +72,13 @@ or `archived'."
   (mapcar (lambda (row) (plist-get row :word))
           (decklet-db--select-card-rows (or filter 'all))))
 
+(defun decklet-list-cards (&optional filter)
+  "Return all cards in the deck as plists, optionally filtered.
+FILTER is one of the symbols `all' (default), `review', `learning',
+or `archived'.  Each plist has the same keys as `decklet-get-card'."
+  (mapcar #'decklet-db--row->card
+          (decklet-db--select-card-rows (or filter 'all))))
+
 (defun decklet-prompt-word (&optional prompt)
   "Return the word in context, or read one with PROMPT.
 The active region wins, then the review card, then the edit row.

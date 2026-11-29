@@ -217,5 +217,30 @@ predicted intervals must come from that state too."
       (decklet-set-card-tags id '("medicine"))
       (should-not decklet-review--due-card-ids))))
 
+(ert-deftest decklet-test-review-custom-queue-function-scopes-to-session ()
+  "A dynamically bound `decklet-review-queue-function' stays scoped to that session."
+  (decklet-test--with-temp-db
+    (let* ((due-far (decklet-test--ts (time-add (current-time) (* 365 86400))))
+           (a (decklet-test--add-card-meta "alpha" :state :review :due due-far))
+           (b (decklet-test--add-card-meta "beta" :state :review :due due-far)))
+      (let* ((calls 0)
+             (custom-fn (lambda ()
+                          (setq calls (1+ calls))
+                          (when (= calls 1)
+                            (list b a)))))
+        (let ((decklet-review-queue-function custom-fn))
+          (decklet-review))
+        ;; The dynamic `let' has exited, yet the open session keeps `custom-fn'.
+        (should (eq decklet-review-queue-function #'decklet-queue-due-card-ids))
+        (with-current-buffer decklet-review-buffer-name
+          (should (eql b decklet-current-card-id))
+          (decklet-review-next-card)
+          (should (eql a decklet-current-card-id))
+          ;; Draining calls `custom-fn' again (returns nil) and closes the session.
+          (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
+            (decklet-review-next-card)))
+        (should (= calls 2))
+        (should-not (get-buffer decklet-review-buffer-name))))))
+
 (provide 'decklet-review-test)
 ;;; decklet-review-test.el ends here
