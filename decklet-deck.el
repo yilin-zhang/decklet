@@ -61,24 +61,6 @@
   "Return the card id for WORD, or nil when absent."
   (plist-get (decklet-db--select-card-row-by-word word) :card-id))
 
-(defun decklet-card-exists-p (card-id)
-  "Return non-nil when CARD-ID has a card in the deck."
-  (decklet-db--card-exists-p card-id))
-
-(defun decklet-list-words (&optional filter)
-  "Return all words in the deck as a list, optionally filtered.
-FILTER is one of the symbols `all' (default), `review', `learning',
-or `archived'."
-  (mapcar (lambda (row) (plist-get row :word))
-          (decklet-db--select-card-rows (or filter 'all))))
-
-(defun decklet-list-cards (&optional filter)
-  "Return all cards in the deck as plists, optionally filtered.
-FILTER is one of the symbols `all' (default), `review', `learning',
-or `archived'.  Each plist has the same keys as `decklet-get-card'."
-  (mapcar #'decklet-db--row->card
-          (decklet-db--select-card-rows (or filter 'all))))
-
 (defun decklet-prompt-word (&optional prompt)
   "Return the word in context, or read one with PROMPT.
 The active region wins, then the review card, then the edit row.

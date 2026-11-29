@@ -126,10 +126,10 @@ disconnects when the body signals an error."
       (let ((decklet-directory other-dir))
         (decklet-with-db
           (decklet--add-card "x")
-          (should (equal '("x") (decklet-list-words)))))
+          (should (equal '("x") (decklet-test--list-words)))))
       (decklet-with-db
         (decklet--add-card "c")
-        (should (= 3 (length (decklet-list-words))))))))
+        (should (= 3 (length (decklet-test--list-words))))))))
 
 ;;; Due queries
 

@@ -18,7 +18,6 @@ real examples.
 
 | Function | Returns |
 |---|---|
-| `(decklet-card-exists-p CARD-ID)` | non-nil if `CARD-ID` exists |
 | `(decklet-get-card CARD-ID)` | plist `(:card-id :word :hint :back :tags :meta)` or nil |
 | `(decklet-require-card CARD-ID)` | same as `decklet-get-card`, or signals `user-error` if missing |
 | `(decklet-get-card-hint CARD-ID)` | hint string or nil |
@@ -28,8 +27,6 @@ real examples.
 | `(decklet-get-card-meta CARD-ID)` | `decklet-card-meta` struct or nil |
 | `(decklet-get-card-word CARD-ID)` | word string or nil |
 | `(decklet-get-card-id-by-word WORD)` | card id or nil |
-| `(decklet-list-words &optional FILTER)` | words matching `all` (default, active cards), `review`, `learning`, or `archived` |
-| `(decklet-list-cards &optional FILTER)` | card plists matching `all` (default, active cards), `review`, `learning`, or `archived`, in the same shape as `decklet-get-card` |
 | `(decklet-queue-due-card-ids)` | card ids currently due according to `decklet-review-order` |
 | `(decklet-db-select SQL &optional VALUES)` | rows from a read-only SQL query against `cards` (see [Database schema](#database-schema)) |
 
@@ -46,7 +43,6 @@ real examples.
 | `(decklet-delete-card CARD-ID)` | delete card; fires deleted hook |
 | `(decklet-archive-card CARD-ID)` / `(decklet-unarchive-card CARD-ID)` | archive or unarchive; fires hook if state changes |
 | `(decklet-rate-card CARD-ID GRADE &optional PRIOR-GRADE)` | grade card; fires rated hook |
-| `(decklet-set-fsrs-parameters PARAMS)` | set FSRS weights and rebuild scheduler |
 
 Review and edit buffers refresh automatically via the field-updated hook.
 

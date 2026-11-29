@@ -17,11 +17,11 @@
         (should (eq 'quit (condition-case nil
                               (decklet-add-card-batch-confirm)
                             (quit 'quit))))))
-    (should-not (decklet-list-words))
+    (should-not (decklet-test--list-words))
     ;; A dangling transaction would make this BEGIN fail.
     (with-sqlite-transaction (decklet-db--ensure)
       (decklet--add-card "after"))
-    (should (equal '("after") (decklet-list-words)))))
+    (should (equal '("after") (decklet-test--list-words)))))
 
 ;;; Batch format
 

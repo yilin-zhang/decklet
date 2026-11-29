@@ -71,10 +71,6 @@ Set to nil to disable relearning steps."
   :set #'decklet--set-scheduler-option
   :group 'decklet-scheduler)
 
-(defun decklet-set-fsrs-parameters (params)
-  "Set `decklet-fsrs-parameters' to PARAMS and drop the cached scheduler."
-  (decklet--set-scheduler-option 'decklet-fsrs-parameters params))
-
 (cl-defstruct (decklet-card-meta)
   ;; Scheduling metadata only.  Content fields (hint, back) live in the DB.
   (card-id nil)

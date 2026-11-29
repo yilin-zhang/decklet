@@ -83,6 +83,12 @@ keys in ARGS override these defaults."
   "Return the card id stored for WORD, or nil when absent."
   (plist-get (decklet-db--select-card-row-by-word word) :card-id))
 
+(defun decklet-test--list-words ()
+  "Return all active words in the deck, ordered by word."
+  (mapcar #'car
+          (decklet-db-select
+           "SELECT word FROM cards WHERE archived_at IS NULL ORDER BY word;")))
+
 (defun decklet-test--add-card-meta (word &rest keys)
   "Insert or update WORD with a card-meta built from KEYS, return its card id.
 KEYS are forwarded to `decklet-test--make-card-meta'."

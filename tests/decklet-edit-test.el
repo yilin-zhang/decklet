@@ -41,19 +41,19 @@ clears marks so hidden cards cannot be deleted."
       ;; Declining keeps everything and leaves the marks intact.
       (cl-letf (((symbol-function 'yes-or-no-p) (lambda (&rest _) nil)))
         (decklet-edit-delete-card))
-      (should (= 4 (length (decklet-list-words))))
+      (should (= 4 (length (decklet-test--list-words))))
       ;; A mark on a card deleted elsewhere drops cleanly before bulk delete.
       (decklet-delete-card (decklet-test--card-id "alpha"))
       (decklet-edit--goto-card-id (decklet-test--card-id "gamma"))
       (decklet-edit-test--confirm #'decklet-edit-delete-card)
-      (should (equal '("delta" "gamma") (sort (decklet-list-words) #'string<)))
+      (should (equal '("delta" "gamma") (sort (decklet-test--list-words) #'string<)))
       ;; Switching filters clears marks so hidden active cards stay safe.
       (decklet-edit--goto-card-id (decklet-test--card-id "delta"))
       (decklet-edit-mark-at-point)
       (decklet-edit-filter-toggle-archive)
       (should-error (decklet-edit-test--confirm #'decklet-edit-delete-card)
                     :type 'user-error)
-      (should (equal '("delta" "gamma") (sort (decklet-list-words) #'string<)))
+      (should (equal '("delta" "gamma") (sort (decklet-test--list-words) #'string<)))
       ;; Removing a filtered tag drops the disappeared row's mark too.
       (decklet-edit-filter-toggle-archive)
       (decklet-set-card-tags (decklet-test--card-id "delta") '("x"))
@@ -65,13 +65,13 @@ clears marks so hidden cards cannot be deleted."
       (decklet-edit-refresh)
       (should-error (decklet-edit-test--confirm #'decklet-edit-delete-card)
                     :type 'user-error)
-      (should (equal '("delta" "gamma") (sort (decklet-list-words) #'string<)))
+      (should (equal '("delta" "gamma") (sort (decklet-test--list-words) #'string<)))
       ;; With no marks left, delete removes the card at point.
       (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "")))
         (decklet-edit-filter-tag))
       (decklet-edit--goto-card-id (decklet-test--card-id "gamma"))
       (decklet-edit-test--confirm #'decklet-edit-delete-card)
-      (should (equal '("delta") (decklet-list-words))))))
+      (should (equal '("delta") (decklet-test--list-words))))))
 
 ;;; Filter
 

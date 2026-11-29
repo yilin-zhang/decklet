@@ -203,13 +203,6 @@ Wrap one-shot calls outside a session in `decklet-with-db'."
                  decklet-db--card-columns)
          (list card-id)))))
 
-(defun decklet-db--card-exists-p (card-id)
-  "Return non-nil when CARD-ID has a row, without fetching the row."
-  (and (decklet-db-select
-        "SELECT 1 FROM cards WHERE card_id = ? LIMIT 1;"
-        (list card-id))
-       t))
-
 (defun decklet-db--require-card-row (card-id)
   "Return the card row for CARD-ID, or signal a user error."
   (or (decklet-db--select-card-row card-id)
