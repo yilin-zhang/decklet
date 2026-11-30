@@ -50,7 +50,7 @@
 ;;;###autoload (autoload 'decklet-review "decklet" "Start a review session, restarting if one is already open." t)
 ;;;###autoload (autoload 'decklet-edit "decklet" "Open the card list for editing, restarting if one is already open." t)
 ;;;###autoload (autoload 'decklet-add-card "decklet" "Add WORD, then offer hint and tag editing when called interactively." t)
-;;;###autoload (autoload 'decklet-add-card-batch "decklet" "Open a buffer for batch word entry." t)
+;;;###autoload (autoload 'decklet-batch-add-card "decklet" "Open a buffer for batch word entry." t)
 ;;;###autoload (autoload 'decklet-lookup "decklet" "Lookup WORD in the browser using PROVIDER." t)
 ;;;###autoload (autoload 'decklet-lookup-with-provider "decklet" "Lookup WORD using a selected PROVIDER." t)
 ;;;###autoload (autoload 'decklet-switch-default-provider "decklet" "Prompt and set `decklet-lookup-default-provider'." t)

@@ -19,39 +19,39 @@
 (require 'decklet-db)
 (require 'decklet-deck)
 
-(defvar decklet-add-card-batch-buffer-name "*Decklet Batch Add*"
+(defvar decklet-batch-add-buffer-name "*Decklet Batch Add*"
   "Buffer name used for batch card entry.")
 
-(defvar-local decklet-add-card-batch--on-confirm nil
+(defvar-local decklet-batch--on-confirm nil
   "Function called after batch add confirmation.
 Receives a list of added words.")
 
-(defvar decklet-add-card-batch-mode-map
+(defvar decklet-batch-add-mode-map
   (define-keymap
-    "C-c C-c" #'decklet-add-card-batch-confirm
-    "C-c C-k" #'decklet-add-card-batch-cancel)
-  "Keymap for `decklet-add-card-batch-mode'.")
+    "C-c C-c" #'decklet-batch-add-confirm
+    "C-c C-k" #'decklet-batch-add-cancel)
+  "Keymap for `decklet-batch-add-mode'.")
 
-(defconst decklet--batch-hint-re "^[ \t]*#\\(.*\\)"
+(defconst decklet-batch--hint-re "^[ \t]*#\\(.*\\)"
   "Regex matching a hint line.  Group 1 captures the hint text.")
 
-(defface decklet-add-card-batch-word-face
+(defface decklet-batch-add-word-face
   '((t :inherit decklet-color-word :weight bold))
   "Face for word lines in batch card entry."
   :group 'decklet)
 
-(defconst decklet-add-card-batch-font-lock-keywords
+(defconst decklet-batch-add-font-lock-keywords
   `(("^[ \t]*:.*$" . 'decklet-color-tags)
-    (,decklet--batch-hint-re
+    (,decklet-batch--hint-re
      (0 'font-lock-comment-face)
      (1 'default t))
     ("^[ \t]*\\([^ \t\n].*\\)$"
      (1 (unless (string-match-p "^[ \t]*[#:]"
                                 (match-string-no-properties 0))
-          'decklet-add-card-batch-word-face))))
-  "Font-lock rules for `decklet-add-card-batch-mode'.")
+          'decklet-batch-add-word-face))))
+  "Font-lock rules for `decklet-batch-add-mode'.")
 
-(define-derived-mode decklet-add-card-batch-mode text-mode "Decklet-Batch"
+(define-derived-mode decklet-batch-add-mode text-mode "Decklet-Batch"
   "Major mode for editing batch word entries.
 Word lines are emphasized; only the hint prefix is subdued."
   :interactive nil
@@ -61,10 +61,10 @@ Word lines are emphasized; only the hint prefix is subdued."
   (setq-local comment-start "# ")
   (setq-local comment-end "")
   (setq-local comment-start-skip "#+[ \t]*")
-  (setq-local font-lock-defaults '(decklet-add-card-batch-font-lock-keywords))
+  (setq-local font-lock-defaults '(decklet-batch-add-font-lock-keywords))
   (font-lock-refresh-defaults))
 
-(defun decklet--batch-collect-cards ()
+(defun decklet-batch--collect-cards ()
   "Parse the batch buffer into plists of :word, :hint and :tags.
 The Commentary describes the line format.  A malformed line signals a
 `user-error' before any card is written."
@@ -103,17 +103,17 @@ The Commentary describes the line format.  A malformed line signals a
         (quit-window t window)
       (kill-buffer buffer))))
 
-(defun decklet-add-card-batch-confirm ()
+(defun decklet-batch-add-confirm ()
   "Add every card in the batch buffer and report what happened.
 Each lifecycle hook fires once with the events of the whole batch."
-  (interactive nil decklet-add-card-batch-mode)
-  (unless (derived-mode-p 'decklet-add-card-batch-mode)
+  (interactive nil decklet-batch-add-mode)
+  (unless (derived-mode-p 'decklet-batch-add-mode)
     (user-error "Not in a Decklet batch buffer"))
   (let* ((batch-buffer (current-buffer))
          (narrowed (buffer-narrowed-p))
          (done t))
     (decklet-with-db
-      (let* ((cards (decklet--batch-collect-cards))
+      (let* ((cards (decklet-batch--collect-cards))
              (conn (decklet-db--ensure))
              (added-events nil)
              (field-events nil)
@@ -160,9 +160,9 @@ Each lifecycle hook fires once with the events of the whole batch."
               (delete-region (point-min) (point-max))
               (widen))
             (setq done (string-blank-p (buffer-string)))))
-        (when (and done (functionp decklet-add-card-batch--on-confirm))
+        (when (and done (functionp decklet-batch--on-confirm))
           (condition-case err
-              (funcall decklet-add-card-batch--on-confirm
+              (funcall decklet-batch--on-confirm
                        (mapcar (lambda (card) (plist-get card :word)) cards))
             (error
              (display-warning
@@ -176,15 +176,15 @@ Each lifecycle hook fires once with the events of the whole batch."
     (when done
       (decklet-batch--close-buffer batch-buffer))))
 
-(defun decklet-add-card-batch-cancel ()
+(defun decklet-batch-add-cancel ()
   "Cancel batch import and close the buffer."
-  (interactive nil decklet-add-card-batch-mode)
-  (unless (derived-mode-p 'decklet-add-card-batch-mode)
+  (interactive nil decklet-batch-add-mode)
+  (unless (derived-mode-p 'decklet-batch-add-mode)
     (user-error "Not in a Decklet batch buffer"))
   (message "Batch import canceled")
   (decklet-batch--close-buffer (current-buffer)))
 
-(defun decklet-add-card-batch (&optional words &rest options)
+(defun decklet-batch-add-card (&optional words &rest options)
   "Open a buffer for batch word entry.
 WORDS, when non-nil, are inserted one per line.
 OPTIONS is a plist supporting :buffer-name, :title, :on-confirm and
@@ -192,14 +192,14 @@ OPTIONS is a plist supporting :buffer-name, :title, :on-confirm and
   (interactive)
   (let ((buffer (get-buffer-create
                  (or (plist-get options :buffer-name)
-                     decklet-add-card-batch-buffer-name))))
+                     decklet-batch-add-buffer-name))))
     (with-current-buffer buffer
-      (unless (derived-mode-p 'decklet-add-card-batch-mode)
-        (decklet-add-card-batch-mode))
+      (unless (derived-mode-p 'decklet-batch-add-mode)
+        (decklet-batch-add-mode))
       (setq header-line-format
             (replace-regexp-in-string
              "%" "%%" (or (plist-get options :title) "Decklet Batch Add"))
-            decklet-add-card-batch--on-confirm (plist-get options :on-confirm))
+            decklet-batch--on-confirm (plist-get options :on-confirm))
       (when (or words options)
         (let ((inhibit-read-only t))
           (erase-buffer)
@@ -211,8 +211,8 @@ OPTIONS is a plist supporting :buffer-name, :title, :on-confirm and
              (if (string-empty-p (or (plist-get options :message-prefix) ""))
                  ""
                (concat (plist-get options :message-prefix) " "))
-             (substitute-command-keys "\\[decklet-add-card-batch-confirm]")
-             (substitute-command-keys "\\[decklet-add-card-batch-cancel]"))))
+             (substitute-command-keys "\\[decklet-batch-add-confirm]")
+             (substitute-command-keys "\\[decklet-batch-add-cancel]"))))
 
 (provide 'decklet-batch)
 ;;; decklet-batch.el ends here

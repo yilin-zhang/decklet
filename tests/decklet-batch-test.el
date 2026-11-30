@@ -10,12 +10,12 @@
   "Quitting mid-batch rolls back and leaves no transaction open."
   (decklet-test--with-temp-db
     (with-temp-buffer
-      (decklet-add-card-batch-mode)
+      (decklet-batch-add-mode)
       (insert "first\nsecond\n# hint\n")
       (cl-letf (((symbol-function 'decklet-set-card-hint)
                  (lambda (&rest _) (signal 'quit nil))))
         (should (eq 'quit (condition-case nil
-                              (decklet-add-card-batch-confirm)
+                              (decklet-batch-add-confirm)
                             (quit 'quit))))))
     (should-not (decklet-test--list-words))
     ;; A dangling transaction would make this BEGIN fail.
@@ -34,7 +34,7 @@ collapse."
                   "rose\n# a flower\n:botany\n# :literal hint\n:flower\ndirt\n# ...\n"))
     (with-temp-buffer
       (insert text)
-      (should (equal (decklet--batch-collect-cards)
+      (should (equal (decklet-batch--collect-cards)
                      '((:word "rose" :hint "a flower\n:literal hint"
                               :tags ("botany" "flower"))
                        (:word "dirt" :hint "..."))))))
@@ -46,7 +46,7 @@ collapse."
                   "rose\n:bad:tag"))
     (with-temp-buffer
       (insert text)
-      (should-error (decklet--batch-collect-cards) :type 'user-error))))
+      (should-error (decklet-batch--collect-cards) :type 'user-error))))
 
 (ert-deftest decklet-test-batch-readd-merges-tags ()
   "Re-adding a word in a batch merges tags and preserves existing hints."
@@ -56,9 +56,9 @@ collapse."
       (decklet-set-card-tags id '("reading"))
       (decklet-set-card-hint id "my rose hint")
       (with-temp-buffer
-        (decklet-add-card-batch-mode)
+        (decklet-batch-add-mode)
         (insert "rose\n:botany\n# a flower\nfern\n#\n# a plant\nlily\n:botany\n#\n")
-        (decklet-add-card-batch-confirm))
+        (decklet-batch-add-confirm))
       (should-not decklet-db--conn)
       (should (equal (decklet-get-card-tags id) '("botany" "reading")))
       (should (equal (decklet-get-card-hint id) "my rose hint"))

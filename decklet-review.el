@@ -260,14 +260,14 @@ See `decklet-queue--counts' for the keys.")
 
 ;; Format helpers
 
-(defun decklet--string-max-line-width (text)
+(defun decklet-review--string-max-line-width (text)
   "Return the maximum line width for TEXT."
   ;; Strip left padding so separators match the real content width.
   (apply #'max 0
          (mapcar (lambda (line) (string-width (string-trim-left line)))
                  (split-string text "\n"))))
 
-(defun decklet--string-pixel-size (text)
+(defun decklet-review--string-pixel-size (text)
   "Return the pixel (WIDTH . HEIGHT) of TEXT in the current buffer context."
   (let ((remap face-remapping-alist))
     (with-temp-buffer
@@ -276,7 +276,7 @@ See `decklet-queue--counts' for the keys.")
         (insert text)
         (buffer-text-pixel-size (current-buffer))))))
 
-(defun decklet--center-padding (lines)
+(defun decklet-review--center-padding (lines)
   "Return a padding string to center LINES as a block in the window.
 The lines in the block are left-aligned within the centered block."
   (let* ((graphic-p (display-graphic-p))
@@ -289,7 +289,7 @@ The lines in the block are left-aligned within the centered block."
                  (mapcar
                   (if graphic-p
                       (lambda (text)
-                        (car (decklet--string-pixel-size text)))
+                        (car (decklet-review--string-pixel-size text)))
                     #'string-width)
                   lines)))
          (padding (max 0 (/ (- body-width max-line-width) 2))))
@@ -301,7 +301,7 @@ The lines in the block are left-aligned within the centered block."
   "Center TEXT in the current window width.
 Multi-line text is centered as one block, so its lines stay left-aligned."
   (let* ((lines (split-string text "\n"))
-         (padding (decklet--center-padding lines)))
+         (padding (decklet-review--center-padding lines)))
     (mapconcat (lambda (line)
                  (concat padding line))
                lines
@@ -313,7 +313,7 @@ Each element is centered as its own block when rendered."
   (mapcar (lambda (line) (string-fill (string-trim line) width))
           (string-split text "\n")))
 
-(defun decklet--format-interval (seconds)
+(defun decklet-review--format-interval (seconds)
   "Return a human readable string for SECONDS."
   (cond
    ((< seconds 60) "<1m")
@@ -385,7 +385,7 @@ FIXED-OUTPUTS is centered vertically in the window."
     (if (display-graphic-p)
         ;; In GUI, center using pixel measurements for more accurate alignment.
         (let* ((measure-text (string-trim-right fixed-text "\n+"))
-               (fixed-h (cdr (decklet--string-pixel-size measure-text)))
+               (fixed-h (cdr (decklet-review--string-pixel-size measure-text)))
                (half-body-h (/ (window-body-height nil t) 2))
                (padding-pixels (max 0 (- half-body-h fixed-h)))
                (padding (if (> padding-pixels 0)
@@ -408,7 +408,7 @@ FIXED-OUTPUTS is centered vertically in the window."
         ""
       ;; The separator is as wide as the widest content.
       (setq decklet-review--separator-width
-            (apply #'max (mapcar #'decklet--string-max-line-width content)))
+            (apply #'max (mapcar #'decklet-review--string-max-line-width content)))
       (decklet-review--center-vertically fixed floating))))
 
 (defun decklet-review--buffer ()
@@ -556,7 +556,7 @@ META at GRADE.  LABEL is highlighted when UNDO-GRADE equals GRADE."
           (if decklet-review-enable-interval-labels
               (propertize
                (format " (%s)"
-                       (decklet--format-interval
+                       (decklet-review--format-interval
                         (decklet--simulate-review-interval meta grade)))
                'face 'decklet-review-rating-interval-face)
             "")))
@@ -718,7 +718,7 @@ a spent daily limit and the wait for the next learning card."
       (let* ((next-due (decklet-db--next-due-time))
              (wait (and next-due
                         (format "next card in %s"
-                                (decklet--format-interval
+                                (decklet-review--format-interval
                                  (decklet--timestamp-difference next-due (decklet--now)))))))
         (cond
          ((and (plist-get decklet-review--counter :limited) wait)

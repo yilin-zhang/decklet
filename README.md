@@ -89,7 +89,7 @@ candor       /ˈkændər/             reading         ♦     review     2025-04
   :vc (:url "https://github.com/yilin-zhang/decklet" :rev :newest)
   :commands (;; Main workflow
              decklet-add-card
-             decklet-add-card-batch
+             decklet-batch-add-card
              decklet-review
              decklet-edit
              ;; Backups
@@ -160,7 +160,7 @@ packages can bring the cursor back or override review keys:
 
 1. Add cards:
    - Add a card: `M-x decklet-add-card`
-   - Batch add cards: `M-x decklet-add-card-batch` (one word per line)
+   - Batch add cards: `M-x decklet-batch-add-card` (one word per line)
 2. Start reviewing: `M-x decklet-review`
 3. Maintain your deck: `M-x decklet-edit`
 
@@ -278,7 +278,7 @@ Mark cards with `m` to archive or delete several at once.
 
 ### Batch Add Buffer
 
-`M-x decklet-add-card-batch` opens a buffer with one word per line. `#` lines
+`M-x decklet-batch-add-card` opens a buffer with one word per line. `#` lines
 add a hint and `:` lines add tags to the word above. Existing words keep their
 hint and merge new tags. `C-c C-c` imports, and `C-c C-k` cancels.
 
