@@ -209,19 +209,13 @@ Wrap one-shot calls outside a session in `decklet-with-db'."
       (user-error "No card found for id %s" card-id)))
 
 (defun decklet-db--select-card-field (card-id field)
-  "Return FIELD for CARD-ID, or nil if absent.
-FIELD is interpolated into SQL; only `word', `hint', and `back' are accepted."
-  (unless (memq field '(word hint back))
-    (error "Unsupported card field: %S" field))
+  "Return FIELD for CARD-ID, or nil if absent."
   (caar (decklet-db-select
          (format "SELECT %s FROM cards WHERE card_id = ?;" field)
          (list card-id))))
 
 (defun decklet-db--update-card-text-field (card-id field value)
-  "Set text FIELD of CARD-ID to VALUE, already normalized by the caller.
-FIELD is interpolated into SQL; only `hint' and `back' are accepted."
-  (unless (memq field '(hint back))
-    (error "Unsupported card text field: %S" field))
+  "Set text FIELD of CARD-ID to VALUE, already normalized by the caller."
   (sqlite-execute (decklet-db--ensure)
                   (format "UPDATE cards SET %s = ? WHERE card_id = ?;" field)
                   (list value card-id)))

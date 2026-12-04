@@ -704,29 +704,25 @@ ACTION is a verb phrase, as in \"No word to ACTION\"."
 (defvar-local decklet-review--queue-function nil
   "Queue function captured for the active review buffer.")
 
-(defun decklet-review--nothing-due-message (&optional queue-fn)
-  "Return the message explaining why no card is on offer.
-QUEUE-FN overrides the active queue function when checking whether the
-default due queue is in use.  For the default queue, the message names
-a spent daily limit and the wait for the next learning card."
-  (let ((queue-fn (or queue-fn
-                      decklet-review--queue-function
-                      decklet-review-queue-function)))
-    (if (not (eq queue-fn #'decklet-queue-due-card-ids))
-        "No more cards"
-      (decklet-review--refresh-counter)
-      (let* ((next-due (decklet-db--next-due-time))
-             (wait (and next-due
-                        (format "next card in %s"
-                                (decklet-review--format-interval
-                                 (decklet--timestamp-difference next-due (decklet--now)))))))
-        (cond
-         ((and (plist-get decklet-review--counter :limited) wait)
-          (format "Daily limit reached; %s" wait))
-         ((plist-get decklet-review--counter :limited)
-          "Daily limit reached; the rest of the deck waits until tomorrow")
-         (wait (format "Nothing due right now; %s" wait))
-         (t "No words to review"))))))
+(defun decklet-review--nothing-due-message (queue-fn)
+  "Return the message explaining why QUEUE-FN has no card on offer.
+For the default queue, the message names a spent daily limit and the
+wait for the next learning card."
+  (if (not (eq queue-fn #'decklet-queue-due-card-ids))
+      "No more cards"
+    (decklet-review--refresh-counter)
+    (let* ((next-due (decklet-db--next-due-time))
+           (wait (and next-due
+                      (format "next card in %s"
+                              (decklet-review--format-interval
+                               (decklet--timestamp-difference next-due (decklet--now)))))))
+      (cond
+       ((and (plist-get decklet-review--counter :limited) wait)
+        (format "Daily limit reached; %s" wait))
+       ((plist-get decklet-review--counter :limited)
+        "Daily limit reached; the rest of the deck waits until tomorrow")
+       (wait (format "Nothing due right now; %s" wait))
+       (t "No words to review")))))
 
 (defun decklet-review--queue-context ()
   "Return the current learning day and a copy of the review rules."
@@ -741,8 +737,7 @@ a spent daily limit and the wait for the next learning card."
   (if (decklet-review--undo-in-progress-p)
       (decklet-review--present-card
        (plist-get (decklet-review--trail-current-entry) :card-id))
-    (let ((queue-fn (or decklet-review--queue-function
-                        decklet-review-queue-function)))
+    (let ((queue-fn decklet-review--queue-function))
       (unless decklet-review--due-card-ids
         (setq decklet-review--due-card-ids (funcall queue-fn)))
       (if decklet-review--due-card-ids
@@ -940,7 +935,6 @@ The original rating stays in the DB until the card is re-rated."
           (unwind-protect
               (progn
                 (switch-to-buffer buffer)
-                (setq decklet-review--queue-function queue-fn)
                 (run-hooks 'decklet-review-start-hook)
                 (decklet-review--refresh-counter)
                 (decklet-review--advance)
@@ -1051,6 +1045,7 @@ pruning individual IDs."
   "Major mode for reviewing vocabulary with FSRS algorithm."
   :interactive nil
   (decklet-db--acquire-session-buffer)
+  (setq decklet-review--queue-function decklet-review-queue-function)
   (setq buffer-read-only t)
   (buffer-disable-undo)
   (add-hook 'text-scale-mode-hook #'decklet-review--on-window-resize nil t)

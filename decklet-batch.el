@@ -107,8 +107,6 @@ The Commentary describes the line format.  A malformed line signals a
   "Add every card in the batch buffer and report what happened.
 Each lifecycle hook fires once with the events of the whole batch."
   (interactive nil decklet-batch-add-mode)
-  (unless (derived-mode-p 'decklet-batch-add-mode)
-    (user-error "Not in a Decklet batch buffer"))
   (let* ((batch-buffer (current-buffer))
          (narrowed (buffer-narrowed-p))
          (done t))
@@ -154,22 +152,14 @@ Each lifecycle hook fires once with the events of the whole batch."
                                      (nreverse field-events)))
         ;; When narrowed, remove only the imported region and keep the buffer
         ;; open (skipping `:on-confirm') if other entries remain outside it.
-        (when (and narrowed (buffer-live-p batch-buffer))
+        (when narrowed
           (with-current-buffer batch-buffer
-            (let ((inhibit-read-only t))
-              (delete-region (point-min) (point-max))
-              (widen))
+            (delete-region (point-min) (point-max))
+            (widen)
             (setq done (string-blank-p (buffer-string)))))
         (when (and done (functionp decklet-batch--on-confirm))
-          (condition-case err
-              (funcall decklet-batch--on-confirm
-                       (mapcar (lambda (card) (plist-get card :word)) cards))
-            (error
-             (display-warning
-              'decklet
-              (format "Batch confirmation callback failed: %s"
-                      (error-message-string err))
-              :error))))
+          (funcall decklet-batch--on-confirm
+                   (mapcar (lambda (card) (plist-get card :word)) cards)))
         (message "Imported %d: %d added, %d refreshed, %d already existed%s"
                  (length cards) added refreshed exists
                  (if done "" " (remaining entries kept)"))))
@@ -179,8 +169,6 @@ Each lifecycle hook fires once with the events of the whole batch."
 (defun decklet-batch-add-cancel ()
   "Cancel batch import and close the buffer."
   (interactive nil decklet-batch-add-mode)
-  (unless (derived-mode-p 'decklet-batch-add-mode)
-    (user-error "Not in a Decklet batch buffer"))
   (message "Batch import canceled")
   (decklet-batch--close-buffer (current-buffer)))
 
@@ -201,10 +189,9 @@ OPTIONS is a plist supporting :buffer-name, :title, :on-confirm and
              "%" "%%" (or (plist-get options :title) "Decklet Batch Add"))
             decklet-batch--on-confirm (plist-get options :on-confirm))
       (when (or words options)
-        (let ((inhibit-read-only t))
-          (erase-buffer)
-          (when words
-            (insert (string-join words "\n") "\n")))
+        (erase-buffer)
+        (when words
+          (insert (string-join words "\n") "\n"))
         (goto-char (point-min))))
     (pop-to-buffer buffer)
     (message "%sType %s to confirm, %s to cancel."
