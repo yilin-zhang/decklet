@@ -112,27 +112,83 @@ One of all, review, learning or archived.")
   "Non-nil when the edit buffer needs a refresh on next focus.
 Refreshing it while unselected would move point off the user's row.")
 
-(defvar decklet-edit-sidecar-columns nil
-  "Additional sidecar column descriptors for the edit table.
-Each descriptor is a plist with keys:
+(defun decklet-edit--timestamp-formatter (key)
+  "Return a cell formatter for timestamp KEY in a card row."
+  (lambda (row)
+    (let* ((ts (plist-get row key))
+           (text (if ts
+                     (format-time-string "%Y-%m-%d %H:%M"
+                                         (parse-iso8601-time-string ts))
+                   "")))
+      (propertize text 'face 'decklet-edit-metadata-face 'decklet-sort ts))))
+
+(defun decklet-edit--number-formatter (key)
+  "Return a cell formatter for numeric KEY in a card row."
+  (lambda (row)
+    (let ((val (plist-get row key)))
+      (propertize (if val (format "%.3f" val) "")
+                  'face 'decklet-edit-metadata-face
+                  'decklet-sort val))))
+
+(defvar decklet-edit-columns
+  (list
+   (list :name "Word" :width 24 :sort t
+         :value (lambda (row)
+                  (let* ((word (plist-get row :word))
+                         (face (if (eq decklet-edit--filter 'archived)
+                                   'decklet-edit-word-archived-face
+                                 'decklet-edit-word-face))
+                         (display (replace-regexp-in-string
+                                   "[\r\n]+" "↵" word nil 'literal)))
+                    (propertize display 'face face 'decklet-sort word))))
+   (list :name "Hint" :width 28
+         :value (lambda (row)
+                  (when-let* ((hint (plist-get row :hint)))
+                    (replace-regexp-in-string
+                     "[\r\n]+"
+                     (lambda (_line-break)
+                       (propertize "↵" 'face 'decklet-edit-metadata-face))
+                     hint))))
+   (list :name "Tags" :width 16
+         :value (lambda (row)
+                  (let ((text (string-join (plist-get row :tags) " ")))
+                    (propertize text 'face 'decklet-color-tags
+                                'help-echo text))))
+   (list :name "Back" :width 5
+         :value (lambda (row)
+                  (when (plist-get row :back)
+                    (propertize decklet-edit-card-back-indicator
+                                'face 'decklet-edit-card-back-indicator-face))))
+   (list :name "State" :width 10 :sort t
+         :value (lambda (row)
+                  (let* ((state (decklet-card-effective-state
+                                 (plist-get row :state)
+                                 (plist-get row :last-review)))
+                         (face (pcase state
+                                 (:new 'decklet-edit-state-new-face)
+                                 (:review 'decklet-edit-state-review-face)
+                                 (_ 'decklet-edit-state-learning-face)))
+                         (text (decklet-fsrs-state-string state)))
+                    (propertize text 'face face))))
+   (list :name "Added" :width 20 :sort 'desc
+         :value (decklet-edit--timestamp-formatter :added))
+   (list :name "Last Review" :width 20 :sort 'desc
+         :value (decklet-edit--timestamp-formatter :last-review))
+   (list :name "Due" :width 20 :sort 'desc
+         :value (decklet-edit--timestamp-formatter :due))
+   (list :name "Stability" :width 10 :sort t
+         :value (decklet-edit--number-formatter :stability))
+   (list :name "Difficulty" :width 10 :sort t
+         :value (decklet-edit--number-formatter :difficulty)))
+  "Column descriptors for the edit table.
+Each entry is a plist with keys:
 `:name'   column header string
-`:width'  tabulated-list column width
-`:value'  function of one ROW plist returning a display cell or nil.
-
-Sidecar columns are inserted after the built-in `Back' column.")
-
-(defconst decklet-edit--time-sort-columns
-  '("Added" "Last Review" "Due")
-  "Columns that default to descending order when sorting.")
+`:width'  tabulated-list column width (default 5)
+`:value'  function of one ROW plist returning a cell string or nil
+`:sort'   nil, t (ascending first), `desc' (descending first),
+          or a tabulated-list predicate.")
 
 ;;; Table formatting, sorting and point position
-
-(defun decklet-edit--format-timestamp (timestamp)
-  "Format TIMESTAMP for display in the edit table."
-  (if (null timestamp)
-      ""
-    (format-time-string "%Y-%m-%d %H:%M"
-                        (parse-iso8601-time-string timestamp))))
 
 (defmacro decklet-edit--preserving-window-position (&rest body)
   "Run BODY, then scroll so point is back on the same screen row.
@@ -204,27 +260,20 @@ Point stays on its row, or moves to the nearest surviving card."
       (or (decklet-edit--goto-card-id origin-card-id)
           (decklet-edit--goto-card-id target-card-id)))))
 
-(defun decklet-edit--column-sorter (column)
-  "Return a sorter for edit table COLUMN; blank cells sort first.
-The sorter compares the `decklet-sort' property of the column's cells,
-numerically when it is a number."
-  ;; The format holding COLUMN is installed after this sorter is built,
-  ;; so look up the column's position on first use.
-  (let (index)
-    (cl-flet ((value (entry)
-                (unless index
-                  (setq index (seq-position tabulated-list-format column
-                                            (lambda (spec name)
-                                              (equal (car spec) name)))))
-                ;; A blank cell is "", which cannot carry a text property.
-                (get-text-property 0 'decklet-sort (aref (cadr entry) index))))
-      (lambda (a b)
-        (let ((x (value a))
-              (y (value b)))
-          (cond ((null y) nil)
-                ((null x) t)
-                ((numberp x) (< x y))
-                (t (string< x y))))))))
+(defun decklet-edit--column-sorter (index)
+  "Return a sorter for column INDEX using `decklet-sort' or cell text."
+  (pcase-lambda (`(,id-a ,cells-a) `(,id-b ,cells-b))
+    (let* ((cell-a (aref cells-a index))
+           (cell-b (aref cells-b index))
+           (val-a (or (get-text-property 0 'decklet-sort cell-a)
+                      (and (> (length cell-a) 0) cell-a)))
+           (val-b (or (get-text-property 0 'decklet-sort cell-b)
+                      (and (> (length cell-b) 0) cell-b))))
+      (cond ((null val-b) nil)
+            ((null val-a) t)
+            ((equal val-a val-b) (< id-a id-b))
+            ((numberp val-a) (< val-a val-b))
+            (t (string< val-a val-b))))))
 
 (defun decklet-edit--column-sort-command (column)
   "Return an interactive command to sort by COLUMN."
@@ -232,10 +281,13 @@ numerically when it is a number."
     (interactive)
     ;; `tabulated-list-sort-key' is (COLUMN . DESC), where DESC is t/nil.
     ;; The same column toggles; another starts in its default direction.
-    (let* ((current (car tabulated-list-sort-key))
+    (let* ((spec (seq-find (lambda (col)
+                             (equal (plist-get col :name) column))
+                           decklet-edit-columns))
+           (current (car tabulated-list-sort-key))
            (descending (if (equal current column)
                            (not (cdr tabulated-list-sort-key))
-                         (and (member column decklet-edit--time-sort-columns) t))))
+                         (eq (plist-get spec :sort) 'desc))))
       (setq tabulated-list-sort-key (cons column descending))
       (decklet-edit-refresh)
       (message "Sort: %s (%s)"
@@ -245,19 +297,14 @@ numerically when it is a number."
 (defun decklet-edit--tabulated-list-format ()
   "Return the current tabulated-list format for the edit buffer."
   (vconcat
-   `(("Word" 24 ,(decklet-edit--column-sorter "Word"))
-     ("Hint" 28 nil)
-     ("Tags" 16 nil)
-     ("Back" 5 nil))
-   (mapcar (pcase-lambda ((map :name :width))
-             (list name (or width 5) nil))
-           decklet-edit-sidecar-columns)
-   `(("State" 10 t)
-     ("Added" 20 ,(decklet-edit--column-sorter "Added"))
-     ("Last Review" 20 ,(decklet-edit--column-sorter "Last Review"))
-     ("Due" 20 ,(decklet-edit--column-sorter "Due"))
-     ("Stability" 10 ,(decklet-edit--column-sorter "Stability"))
-     ("Difficulty" 10 ,(decklet-edit--column-sorter "Difficulty")))))
+   (seq-map-indexed
+    (lambda (col index)
+      (let ((sort (plist-get col :sort)))
+        (list (plist-get col :name)
+              (or (plist-get col :width) 5)
+              (cond ((functionp sort) sort)
+                    (sort (decklet-edit--column-sorter index))))))
+    decklet-edit-columns)))
 
 (defun decklet-edit--card-id-at-point ()
   "Return the card id for the card on the current line.
@@ -274,65 +321,20 @@ Signal a `user-error' if point is not on a card row."
 
 (defun decklet-edit--entries ()
   "Return tabulated list entries for the edit buffer."
-  (let ((entries
-         (mapcar
-          (lambda (row)
-            (pcase-let* (((map :card-id :word :hint :tags :back :added :last-review :due
-                               :state :stability :difficulty)
-                          row)
-                         (effective-state (decklet-card-effective-state state last-review))
-                         (word-face (if (eq decklet-edit--filter 'archived)
-                                        'decklet-edit-word-archived-face
-                                      'decklet-edit-word-face))
-                         (state-face (pcase effective-state
-                                       (:new 'decklet-edit-state-new-face)
-                                       (:review 'decklet-edit-state-review-face)
-                                       (_ 'decklet-edit-state-learning-face))) ; :learning or :relearning
-                         (state-text (decklet-fsrs-state-string effective-state))
-                         (display-word (replace-regexp-in-string "[\r\n]+" "↵" word nil 'literal))
-                         (hint (if hint
-                                   (replace-regexp-in-string
-                                    "[\r\n]+"
-                                    (lambda (_line-break)
-                                      (propertize "↵" 'face 'decklet-edit-metadata-face))
-                                    hint)
-                                 "")))
-              (list card-id
-                    (vconcat
-                     (vector
-                      (propertize display-word 'face word-face 'decklet-sort word)
-                      hint
-                      (propertize (string-join tags " ") 'face 'decklet-color-tags
-                                  'help-echo (string-join tags " "))
-                      (if back
-                          (propertize decklet-edit-card-back-indicator
-                                      'face 'decklet-edit-card-back-indicator-face)
-                        ""))
-                     (apply #'vector
-                            (mapcar (lambda (column)
-                                      (or (funcall (plist-get column :value) row) ""))
-                                    decklet-edit-sidecar-columns))
-                     (vector
-                      (propertize state-text 'face state-face)
-                      (propertize (decklet-edit--format-timestamp added)
-                                  'face 'decklet-edit-metadata-face
-                                  'decklet-sort added)
-                      (propertize (decklet-edit--format-timestamp last-review)
-                                  'face 'decklet-edit-metadata-face
-                                  'decklet-sort last-review)
-                      (propertize (decklet-edit--format-timestamp due)
-                                  'face 'decklet-edit-metadata-face
-                                  'decklet-sort due)
-                      (propertize (if stability (format "%.3f" stability) "")
-                                  'face 'decklet-edit-metadata-face
-                                  'decklet-sort stability)
-                      (propertize (if difficulty (format "%.3f" difficulty) "")
-                                  'face 'decklet-edit-metadata-face
-                                  'decklet-sort difficulty))))))
-          (seq-filter
-           (lambda (row) (or (null decklet-edit--tag-filter)
-                             (member decklet-edit--tag-filter (plist-get row :tags))))
-           (decklet-db--select-card-rows decklet-edit--filter)))))
+  (let* ((cols decklet-edit-columns)
+         (entries
+          (mapcar
+           (lambda (row)
+             (list (plist-get row :card-id)
+                   (vconcat
+                    (mapcar (lambda (col)
+                              (or (funcall (plist-get col :value) row) ""))
+                            cols))))
+           (seq-filter
+            (lambda (row)
+              (or (null decklet-edit--tag-filter)
+                  (member decklet-edit--tag-filter (plist-get row :tags))))
+            (decklet-db--select-card-rows decklet-edit--filter)))))
     (decklet-edit--prune-marks entries)
     entries))
 

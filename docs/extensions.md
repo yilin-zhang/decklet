@@ -125,18 +125,24 @@ neighbors are non-empty:
 
 ### Edit-mode columns
 
-Add entries to `decklet-edit-sidecar-columns` to insert columns after `Back`:
+`decklet-edit-columns` holds the full list of edit-table column descriptors
+(built-in and custom alike). Edit, reorder, drop, or append descriptors to
+customize the table:
 
 ```emacs-lisp
-(add-to-list 'decklet-edit-sidecar-columns
+(add-to-list 'decklet-edit-columns
              (list :name "Img"          ; header
                    :width 4             ; column width
                    :value (lambda (row) ; ROW plist -> cell string or nil
                             (if (file-exists-p
                                  (my/decklet-image-path (plist-get row :card-id)))
                                 "♦"
-                              ""))))
+                              "")))
+             t)
 ```
+
+Add `:sort t`, `:sort 'desc`, or a tabulated-list predicate to make a column
+sortable.
 
 ## Lifecycle hooks
 
