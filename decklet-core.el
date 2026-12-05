@@ -161,9 +161,34 @@ since the core operation has already committed."
      nil)
    args))
 
+(defvar decklet--event-batch nil
+  "Non-nil inside `decklet-with-batched-events', holding buffered events.
+Its car is an alist of (HOOK . REVERSED-EVENTS) in newest-hook-first order.")
+
 (defun decklet-fire-one-card-event (hook &rest plist)
-  "Fire HOOK with a one-element event list built from PLIST."
-  (decklet-run-hook-isolated hook (list plist)))
+  "Fire HOOK with a one-element event list built from PLIST.
+Inside `decklet-with-batched-events', buffer the event until exit."
+  (if decklet--event-batch
+      (if-let* ((cell (assq hook (car decklet--event-batch))))
+          (push plist (cdr cell))
+        (push (list hook plist) (car decklet--event-batch)))
+    (decklet-run-hook-isolated hook (list plist))))
+
+(defmacro decklet-with-batched-events (&rest body)
+  "Run BODY while buffering lifecycle hook events, then flush each hook once.
+Events are discarded if BODY exits with an error.  Nested calls buffer into
+the outermost batch."
+  (declare (indent 0) (debug t))
+  (let ((outer (make-symbol "outer"))
+        (batch (make-symbol "batch")))
+    `(let* ((,outer (null decklet--event-batch))
+            (,batch (or decklet--event-batch (list nil)))
+            (decklet--event-batch ,batch))
+       (prog1 (progn ,@body)
+         (when ,outer
+           (let ((decklet--event-batch nil))
+             (pcase-dolist (`(,hook . ,events) (nreverse (car ,batch)))
+               (decklet-run-hook-isolated hook (nreverse events)))))))))
 
 ;; Per-card files.  Extensions name them by card id, which survives
 ;; renames.  Words make bad file names, since "Polish" and "polish"

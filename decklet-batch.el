@@ -113,43 +113,26 @@ Each lifecycle hook fires once with the events of the whole batch."
     (decklet-with-db
       (let* ((cards (decklet-batch--collect-cards))
              (conn (decklet-db--ensure))
-             (added-events nil)
-             (field-events nil)
              (added 0)
              (refreshed 0)
              (exists 0))
-        (with-sqlite-transaction conn
-          ;; Each hook fires once for the whole batch, after the commit.
-          (let ((decklet-cards-added-functions nil)
-                (decklet-cards-field-updated-functions nil))
+        (decklet-with-batched-events
+          (with-sqlite-transaction conn
             (dolist (card cards)
               (let* ((word (plist-get card :word))
                      (hint (plist-get card :hint))
                      (result (decklet--add-card word))
                      (card-id (plist-get result :card-id)))
                 (pcase (plist-get result :status)
-                  ('added     (cl-incf added)
-                              (push (list :card-id card-id) added-events))
-                  ('refreshed (cl-incf refreshed)
-                              (push (list :card-id card-id :field 'added-date)
-                                    field-events))
+                  ('added     (cl-incf added))
+                  ('refreshed (cl-incf refreshed))
                   ('exists    (cl-incf exists)))
                 ;; Fill hint only when the card has none yet, so re-importing
                 ;; does not overwrite a hand-written hint.
-                (when (and hint
-                           (null (decklet-get-card-hint card-id))
-                           (decklet-set-card-hint card-id hint))
-                  (push (list :card-id card-id :field 'hint) field-events))
+                (when (and hint (null (decklet-get-card-hint card-id)))
+                  (decklet-set-card-hint card-id hint))
                 (when (plist-member card :tags)
-                  (let ((old (decklet-get-card-tags card-id)))
-                    (unless (equal old (decklet-add-card-tags card-id (plist-get card :tags)))
-                      (push (list :card-id card-id :field 'tags) field-events))))))))
-        (when added-events
-          (decklet-run-hook-isolated 'decklet-cards-added-functions
-                                     (nreverse added-events)))
-        (when field-events
-          (decklet-run-hook-isolated 'decklet-cards-field-updated-functions
-                                     (nreverse field-events)))
+                  (decklet-add-card-tags card-id (plist-get card :tags)))))))
         ;; When narrowed, remove only the imported region and keep the buffer
         ;; open (skipping `:on-confirm') if other entries remain outside it.
         (when narrowed
