@@ -280,10 +280,7 @@ See `decklet-queue--counts' for the keys.")
   "Return a padding string to center LINES as a block in the window.
 The lines in the block are left-aligned within the centered block."
   (let* ((graphic-p (display-graphic-p))
-         (body-width (if graphic-p
-                         (let ((edges (window-inside-pixel-edges)))
-                           (- (nth 2 edges) (nth 0 edges)))
-                       (window-body-width)))
+         (body-width (window-body-width nil graphic-p))
          (max-line-width
           (apply #'max
                  (mapcar
@@ -431,35 +428,23 @@ FIXED-OUTPUTS is centered vertically in the window."
 (defun decklet-review--layout-key (window)
   "Return the size of WINDOW and text scale used to center the review buffer."
   (let ((graphic-p (display-graphic-p)))
-    (list (if graphic-p
-              (let ((edges (window-inside-pixel-edges window)))
-                (- (nth 2 edges) (nth 0 edges)))
-            (window-body-width window))
+    (list (window-body-width window graphic-p)
           (window-body-height window graphic-p)
           (and (boundp 'text-scale-mode-amount) text-scale-mode-amount))))
 
-(defun decklet-review--refresh-visible (&rest _args)
+(defun decklet-review--refresh-visible ()
   "Refresh the review buffer if it is visible in a window."
   (when-let* ((buffer (and decklet-current-card-id (decklet-review--buffer))))
     (when (get-buffer-window buffer 'visible)
       (decklet-review--render-buffer t))))
 
-(defun decklet-review--on-window-resize (&rest _args)
-  "Redraw the review buffer if its visible window size or text scale changed."
-  (when-let* ((buffer (and decklet-current-card-id (decklet-review--buffer)))
-              (window (get-buffer-window buffer 'visible)))
-    (with-current-buffer buffer
-      (unless (equal (decklet-review--layout-key window)
-                     decklet-review--last-layout)
-        (decklet-review--render-buffer t)))))
-
-(defun decklet-review--enable-resize-refresh ()
-  "Enable refresh hooks for window resize."
-  (add-hook 'window-size-change-functions #'decklet-review--on-window-resize))
-
-(defun decklet-review--disable-resize-refresh ()
-  "Disable refresh hooks for window resize."
-  (remove-hook 'window-size-change-functions #'decklet-review--on-window-resize))
+(defun decklet-review--on-window-resize (&optional window)
+  "Redraw the review buffer if WINDOW's size or text scale changed."
+  (when-let* ((win (and decklet-current-card-id
+                        (or window (get-buffer-window (current-buffer) 'visible)))))
+    (unless (equal (decklet-review--layout-key win)
+                   decklet-review--last-layout)
+      (decklet-review--render-buffer t))))
 
 (defun decklet-review--daily-goal-reached-p ()
   "Check if the daily review goal has been reached."
@@ -918,9 +903,6 @@ The original rating stays in the DB until the card is re-rated."
 ;; Backup (see `decklet-backup-automatic')
 (add-hook 'decklet-review-start-hook #'decklet-backup-session)
 (add-hook 'decklet-review-quit-hook #'decklet-backup-session)
-;; Auto-refresh
-(add-hook 'decklet-review-start-hook #'decklet-review--enable-resize-refresh)
-(add-hook 'decklet-review-quit-hook #'decklet-review--disable-resize-refresh)
 
 ;; Card lifecycle handlers
 
@@ -1019,8 +1001,8 @@ pruning individual IDs."
   :interactive nil
   (decklet-db--acquire-session-buffer)
   (setq decklet-review--queue-function decklet-review-queue-function)
-  (setq buffer-read-only t)
   (buffer-disable-undo)
+  (add-hook 'window-size-change-functions #'decklet-review--on-window-resize nil t)
   (add-hook 'text-scale-mode-hook #'decklet-review--on-window-resize nil t)
   (add-hook 'kill-buffer-hook #'decklet-review--on-kill-buffer nil t))
 

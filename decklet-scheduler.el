@@ -134,11 +134,11 @@ The result is one of `:new', `:learning', `:relearning', or `:review'."
                (<= 0 decklet-day-rollover-hour 23))
     (user-error "`decklet-day-rollover-hour' must be an integer between 0 and 23, got %S"
                 decklet-day-rollover-hour))
-  (let* ((decoded (decode-time time))
-         (day (+ (nth 3 decoded) day-offset))
-         (month (nth 4 decoded))
-         (year (nth 5 decoded)))
-    (encode-time 0 0 decklet-day-rollover-hour day month year)))
+  (let ((decoded (decode-time time)))
+    (encode-time 0 0 decklet-day-rollover-hour
+                 (+ (decoded-time-day decoded) day-offset)
+                 (decoded-time-month decoded)
+                 (decoded-time-year decoded))))
 
 (defun decklet-day-start-time (&optional time)
   "Return the start time of the review day containing TIME."
