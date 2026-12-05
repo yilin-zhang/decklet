@@ -48,16 +48,15 @@
 ;;; FSRS parameters
 
 (ert-deftest decklet-test-scheduler-new-parameters-apply-to-next-review ()
-  "Setting `decklet-fsrs-parameters' through Customize takes effect at once.
-The scheduler is cached, so a stale cache would keep the old weights."
+  "Changing `decklet-fsrs-parameters' takes effect on the next scheduler call."
   (decklet-test--with-temp-db
     (let ((override (copy-sequence fsrs-default-parameters)))
       (aset override 0 0.5)
       (should (equal (fsrs-scheduler-parameters (decklet--get-fsrs-scheduler))
                      fsrs-default-parameters))
-      (setopt decklet-fsrs-parameters override)
-      (should (equal (fsrs-scheduler-parameters (decklet--get-fsrs-scheduler))
-                     override)))))
+      (let ((decklet-fsrs-parameters override))
+        (should (equal (fsrs-scheduler-parameters (decklet--get-fsrs-scheduler))
+                       override))))))
 
 (ert-deftest decklet-test-scheduler-early-next-day-review-uses-long-term-stability ()
   "Reviewing a 1-day card earlier on the next review day still counts as 1 day.

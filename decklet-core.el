@@ -200,18 +200,5 @@ The file need not exist.  This is the shared naming scheme for
 per-card files kept by extensions."
   (expand-file-name (format "%d.%s" card-id extension) directory))
 
-;; Utility functions used across modules
-
-(defun decklet--mint-monotonic-id (counter-sym &optional seed-fn)
-  "Return the next id from the counter in COUNTER-SYM.
-The id is the current time in microseconds, or one more than the last
-id when the clock has not moved past it.  An empty counter starts from
-the value of SEED-FN, or 0."
-  (unless (symbol-value counter-sym)
-    (set counter-sym (if seed-fn (funcall seed-fn) 0)))
-  (let ((now (truncate (* (float-time) 1e6))))
-    (set counter-sym (max (1+ (symbol-value counter-sym)) now)))
-  (symbol-value counter-sym))
-
 (provide 'decklet-core)
 ;;; decklet-core.el ends here

@@ -18,7 +18,6 @@
 (require 'seq)
 
 (require 'decklet-core)
-(require 'decklet-db)
 (require 'decklet-scheduler)
 
 (defgroup decklet-review-log nil
@@ -33,6 +32,12 @@ treat the file as append-only and parse it one JSON object per line."
 
 (defvar decklet-review-log--last-record-id nil
   "Last minted review log record id, or nil before the first mint.")
+
+(defun decklet-review-log--mint-record-id ()
+  "Return the next monotonic review log record id."
+  (let ((now (truncate (* (float-time) 1e6))))
+    (setq decklet-review-log--last-record-id
+          (max (1+ (or decklet-review-log--last-record-id 0)) now))))
 
 ;; Low-level writer
 
@@ -76,8 +81,7 @@ Return non-nil on success and nil on failure."
 WORD and CARD-ID identify the card, GRADE is 1-4, and OLD-META and
 NEW-META are the card meta before and after the rating."
   (let* ((now-str (decklet-card-meta-last-review new-meta))
-         (record-id (decklet--mint-monotonic-id
-                     'decklet-review-log--last-record-id))
+         (record-id (decklet-review-log--mint-record-id))
          (last-review (decklet-card-meta-last-review old-meta))
          (record (list :kind "rated"
                        :id record-id
@@ -123,24 +127,10 @@ Consumers skip any rated record whose `id' appears as a void's
          :t (decklet--now))))
 
 ;; Reading recent ratings back.  Only the tail after the cutoff is
-;; parsed, and the result is cached by file size.  A missing or
-;; unreadable log counts as no ratings.
+;; parsed.  A missing or unreadable log counts as no ratings.
 
 (defconst decklet-review-log--scan-chunk 65536
   "Byte size of each backward read when locating the records after a cutoff.")
-
-(defvar decklet-review-log--scan-cache nil
-  "Cached scan of the review log tail after a cutoff.
-A plist with keys `:file', `:since', `:size' and `:records'.
-`:records' holds the rated records that no void event retired,
-newest first.")
-
-(defun decklet-review-log--clear-scan-cache ()
-  "Drop the scan cache.
-Runs when the DB disconnects, and after anything rewrites the log."
-  (setq decklet-review-log--scan-cache nil))
-
-(add-hook 'decklet-db-pre-disconnect-hook #'decklet-review-log--clear-scan-cache)
 
 (defun decklet-review-log--parse-line (line)
   "Return LINE parsed as a plist, or nil when it is not valid JSON."
@@ -179,60 +169,36 @@ superset of the lines after SINCE."
                   (string< (plist-get record :t) since)))))
     lines))
 
-(defun decklet-review-log--collect (lines since records)
-  "Fold the rated LINES at or after SINCE into RECORDS and return them.
-A void line drops the record it retires.  The log is append-only, so
-that record is already in RECORDS, or older than SINCE."
-  (dolist (line lines)
-    (when-let* ((record (decklet-review-log--parse-line line))
-                ((not (string< (plist-get record :t) since))))
-      (let ((kind (plist-get record :kind)))
-        (cond
-         ((equal kind "rated")
-          (push record records))
-         ((equal kind "void")
-          (let ((id (plist-get record :voids)))
-            (setq records (seq-remove (lambda (rated)
-                                        (eql (plist-get rated :id) id))
-                                      records))))))))
-  records)
-
-(defun decklet-review-log--refresh-scan (since)
-  "Return the scan cache for SINCE, refreshing it when stale.
-Parses only the appended bytes when the log has grown, and rescans the
-day from scratch otherwise.  Returns nil when the log file cannot be read."
-  (let* ((file (file-truename (decklet-review-log-file)))
-         (size (file-attribute-size (file-attributes file))))
-    (when size
-      (let* ((cache decklet-review-log--scan-cache)
-             (reusable (and cache
-                            (equal (plist-get cache :file) file)
-                            (equal (plist-get cache :since) since)
-                            (<= (plist-get cache :size) size)))
-             (from (if reusable (plist-get cache :size) nil))
-             (lines (condition-case nil
-                        (if reusable
-                            (if (= from size)
-                                nil
-                              (decklet-review-log--read-lines from size nil))
-                          (decklet-review-log--read-lines-since since size))
-                      (error 'unreadable))))
-        (unless (eq lines 'unreadable)
-          (setq decklet-review-log--scan-cache
-                (list :file file
-                      :since since
-                      :size size
-                      :records (decklet-review-log--collect
-                                lines since
-                                (and reusable (plist-get cache :records))))))))))
+(defun decklet-review-log--collect (lines since)
+  "Return the rated records in LINES at or after SINCE, newest first.
+A void line drops the record it retires."
+  (let ((records nil))
+    (dolist (line lines)
+      (when-let* ((record (decklet-review-log--parse-line line))
+                  ((not (string< (plist-get record :t) since))))
+        (let ((kind (plist-get record :kind)))
+          (cond
+           ((equal kind "rated")
+            (push record records))
+           ((equal kind "void")
+            (let ((id (plist-get record :voids)))
+              (setq records (seq-remove (lambda (rated)
+                                          (eql (plist-get rated :id) id))
+                                        records))))))))
+    records))
 
 (defun decklet-review-log--ratings-since (cutoff)
   "Return the rated records logged at or after the time CUTOFF.
 Each record is a plist with the keys of a `rated' log line, such as
 `:card_id' and `:pre_effective_state'.  Voided ratings are left out.
 The newest record comes first."
-  (plist-get (decklet-review-log--refresh-scan (decklet--now cutoff))
-             :records))
+  (when-let* ((size (file-attribute-size
+                     (file-attributes
+                      (file-truename (decklet-review-log-file)))))
+              (since (decklet--now cutoff))
+              (lines (ignore-errors
+                       (decklet-review-log--read-lines-since since size))))
+    (decklet-review-log--collect lines since)))
 
 (provide 'decklet-review-log)
 

@@ -18,20 +18,11 @@
   "Scheduler for Decklet."
   :group 'decklet)
 
-(defvar decklet--fsrs-scheduler nil
-  "Cached FSRS scheduler instance for Decklet.")
-
-(defun decklet--set-scheduler-option (symbol value)
-  "Set SYMBOL to VALUE and invalidate the cached FSRS scheduler."
-  (set-default symbol value)
-  (setq decklet--fsrs-scheduler nil))
-
 (defcustom decklet-desired-retention 0.9
   "Desired retention (between 0.0 and 1.0) for scheduling reviews.
 Higher values (closer to 1.0) mean more frequent reviews.
 Lower values allow longer intervals but higher risk of forgetting."
   :type 'float
-  :set #'decklet--set-scheduler-option
   :group 'decklet-scheduler)
 
 (defcustom decklet-learning-steps '((10 :minute) (1 :day))
@@ -43,7 +34,6 @@ Set to nil to disable the learning stage."
                                (const :minute)
                                (const :hour)
                                (const :day))))
-  :set #'decklet--set-scheduler-option
   :group 'decklet-scheduler)
 
 (defcustom decklet-relearning-steps '((10 :minute))
@@ -55,7 +45,6 @@ Set to nil to disable relearning steps."
                                (const :minute)
                                (const :hour)
                                (const :day))))
-  :set #'decklet--set-scheduler-option
   :group 'decklet-scheduler)
 
 (defcustom decklet-day-rollover-hour 4
@@ -68,7 +57,6 @@ Set to nil to disable relearning steps."
   :type '(choice (const :tag "FSRS library defaults" nil)
                  (restricted-sexp :tag "Custom 21-float parameter vector"
                                   :match-alternatives (vectorp)))
-  :set #'decklet--set-scheduler-option
   :group 'decklet-scheduler)
 
 (cl-defstruct (decklet-card-meta)
@@ -101,24 +89,21 @@ The result is one of `:new', `:learning', `:relearning', or `:review'."
 
 (defun decklet--get-fsrs-scheduler ()
   "Return a configured FSRS scheduler for Decklet."
-  (or decklet--fsrs-scheduler
-      (progn
-        (unless (and (numberp decklet-desired-retention)
-                     (< 0 decklet-desired-retention 1))
-          (user-error "`decklet-desired-retention' must be between 0 and 1, got %S"
-                      decklet-desired-retention))
-        (when (and decklet-fsrs-parameters
-                   (not (and (vectorp decklet-fsrs-parameters)
-                             (= (length decklet-fsrs-parameters) 21))))
-          (user-error "`decklet-fsrs-parameters' must be a vector of 21 numbers"))
-        (setq decklet--fsrs-scheduler
-              (apply #'fsrs-make-scheduler
-                     :desired-retention decklet-desired-retention
-                     :learning-steps decklet-learning-steps
-                     :relearning-steps decklet-relearning-steps
-                     :enable-fuzzing-p nil
-                     (when decklet-fsrs-parameters
-                       (list :parameters decklet-fsrs-parameters)))))))
+  (unless (and (numberp decklet-desired-retention)
+               (< 0 decklet-desired-retention 1))
+    (user-error "`decklet-desired-retention' must be between 0 and 1, got %S"
+                decklet-desired-retention))
+  (when (and decklet-fsrs-parameters
+             (not (and (vectorp decklet-fsrs-parameters)
+                       (= (length decklet-fsrs-parameters) 21))))
+    (user-error "`decklet-fsrs-parameters' must be a vector of 21 numbers"))
+  (apply #'fsrs-make-scheduler
+         :desired-retention decklet-desired-retention
+         :learning-steps decklet-learning-steps
+         :relearning-steps decklet-relearning-steps
+         :enable-fuzzing-p nil
+         (when decklet-fsrs-parameters
+           (list :parameters decklet-fsrs-parameters))))
 
 (defun decklet--normalize-fsrs-state (state)
   "Normalize STATE string into an FSRS keyword."

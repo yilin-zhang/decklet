@@ -154,9 +154,7 @@ If either copy fails, neither file is changed."
           ;; SQLite does not roll them back onto the restored file.
           (dolist (suffix '("-journal" "-wal" "-shm"))
             (delete-file (concat db-target suffix)))
-          (rename-file log-tmp log-target 'overwrite)
-          ;; The scan cache assumes the log only grows.
-          (decklet-review-log--clear-scan-cache))
+          (rename-file log-tmp log-target 'overwrite))
       (delete-file db-tmp)
       (delete-file log-tmp))))
 

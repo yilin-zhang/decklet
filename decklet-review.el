@@ -905,10 +905,8 @@ The original rating stays in the DB until the card is re-rated."
       (decklet-review--on-queue-changed)
     (decklet-review--redraw-if-current events)))
 
-(defun decklet-review--drop-session-cards (events &optional reset-queue)
-  "Drop cards in EVENTS from review session state and sync counters.
-When RESET-QUEUE is non-nil, clear the whole pending queue.
-Otherwise remove only the dropped IDs."
+(defun decklet-review--drop-session-cards (events)
+  "Drop cards in EVENTS from review session state and sync counters."
   (let* ((ids (mapcar (lambda (event) (plist-get event :card-id)) events))
          (current-dropped (memql decklet-current-card-id ids)))
     (when current-dropped
@@ -920,22 +918,13 @@ Otherwise remove only the dropped IDs."
       (setq decklet-review--trail-past (keep decklet-review--trail-past)
             decklet-review--trail-future (keep decklet-review--trail-future)))
     (setq decklet-review--due-card-ids
-          (unless reset-queue
-            (seq-remove (lambda (id) (memql id ids))
-                        decklet-review--due-card-ids)))
+          (seq-remove (lambda (id) (memql id ids))
+                      decklet-review--due-card-ids))
     (if (and current-dropped (decklet-review--buffer))
         (progn
           (decklet-review--refresh-counter)
           (decklet-review--advance))
       (decklet-review--sync-counter))))
-
-(defun decklet-review--on-cards-deleted (events)
-  "Drop deleted cards in EVENTS from review session state and sync counters."
-  (decklet-review--drop-session-cards events))
-
-(defun decklet-review--on-cards-archived (events)
-  "Drop archived cards in EVENTS from the review session and pending queue."
-  (decklet-review--drop-session-cards events t))
 
 (defun decklet-review--on-external-rating (_events)
   "Sync queue after ratings made outside the review UI."
@@ -944,8 +933,9 @@ Otherwise remove only the dropped IDs."
 
 (add-hook 'decklet-cards-renamed-functions #'decklet-review--redraw-if-current)
 (add-hook 'decklet-cards-field-updated-functions #'decklet-review--on-field-updated)
-(add-hook 'decklet-cards-deleted-functions #'decklet-review--on-cards-deleted)
-(add-hook 'decklet-cards-archived-functions #'decklet-review--on-cards-archived)
+(dolist (hook '(decklet-cards-deleted-functions
+                decklet-cards-archived-functions))
+  (add-hook hook #'decklet-review--drop-session-cards))
 (add-hook 'decklet-cards-rated-functions #'decklet-review--on-external-rating)
 (dolist (hook '(decklet-cards-added-functions
                 decklet-cards-unarchived-functions))

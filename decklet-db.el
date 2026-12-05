@@ -31,9 +31,6 @@
 (defvar decklet-db--in-operation nil
   "Non-nil while an outer `decklet-with-db' owns the DB connection lifetime.")
 
-(defvar decklet-db--last-card-id nil
-  "Last minted card id, seeded from `MAX(card_id)' on first use.")
-
 (defvar decklet-db-pre-connect-hook nil
   "Hook run before the SQLite connection is opened.
 A function can refuse the connection by signaling an error, usually a
@@ -116,8 +113,7 @@ Text is normalized when written, so it is taken as stored."
   (when-let* ((conn decklet-db--conn))
     ;; A failing extension must not keep the connection open.
     (decklet-run-hook-isolated 'decklet-db-pre-disconnect-hook)
-    (setq decklet-db--conn nil
-          decklet-db--last-card-id nil)
+    (setq decklet-db--conn nil)
     (sqlite-close conn)))
 
 (defun decklet-session-active-p ()
@@ -282,14 +278,11 @@ The row's word, hint, back and tags are left alone."
     (sqlite-execute conn "DELETE FROM cards WHERE card_id = ?;" (list card-id))))
 
 (defun decklet-db--mint-card-id ()
-  "Return a fresh unique card id.
-Seeds lazily from `MAX(card_id)' in the DB so ids stay monotonic
-across Emacs sessions; see `decklet--mint-monotonic-id'."
-  (decklet--mint-monotonic-id
-   'decklet-db--last-card-id
-   (lambda ()
-     (caar (decklet-db-select
-            "SELECT COALESCE(MAX(card_id), 0) FROM cards;")))))
+  "Return a fresh unique card id."
+  (let ((max-id (caar (decklet-db-select
+                       "SELECT COALESCE(MAX(card_id), 0) FROM cards;")))
+        (now (truncate (* (float-time) 1e6))))
+    (max (1+ max-id) now)))
 
 (defun decklet-db--update-word (card-id new-word)
   "Set CARD-ID's word to NEW-WORD, already validated by the caller."

@@ -83,8 +83,7 @@ also blocks short-interval repeats.
 
 ## Scheduling
 
-Decklet schedules cards with FSRS. Set these via `setopt` or `:custom` so the
-scheduler rebuilds.
+Decklet schedules cards with FSRS.
 
 ```emacs-lisp
 ;; Target recall probability at review time. Higher values mean shorter intervals.

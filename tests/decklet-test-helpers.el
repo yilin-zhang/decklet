@@ -23,16 +23,11 @@ on exit.  BODY can refer to `tmp-dir', the temporary directory."
           (decklet-backup-directory "backups")
           (decklet-db--conn nil)
           (decklet-db--in-operation nil)
-          (decklet--fsrs-scheduler nil)
           ;; Shadow any user-set weights so scheduler tests can toggle the
           ;; override without leaking the global value.
           (decklet-fsrs-parameters nil)
-          ;; Reset id counters so each test mints from a fresh state.
-          (decklet-db--last-card-id nil)
+          ;; Reset the log id counter so each test mints from a fresh state.
           (decklet-review-log--last-record-id nil)
-          ;; Drop the cached log scan so daily-limit accounting starts
-          ;; from an empty log in every test.
-          (decklet-review-log--scan-cache nil)
           ;; Use the real production default so config regressions are caught.
           (decklet-review-order (default-value 'decklet-review-order))
           (decklet-review-queue-function
@@ -107,7 +102,7 @@ KEYS are forwarded to `decklet-test--make-card-meta'."
   "Append a rated log record whose effective pre-state is STATE.
 STAMP defaults to now and CARD-ID defaults to the record id.
 Returns the record id."
-  (let ((id (decklet--mint-monotonic-id 'decklet-review-log--last-record-id)))
+  (let ((id (decklet-review-log--mint-record-id)))
     (decklet-review-log--append-line
      (list :kind "rated"
            :id id

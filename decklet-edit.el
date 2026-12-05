@@ -634,16 +634,8 @@ Accepts any hook signature; arguments are ignored."
     (setq decklet-edit--refresh-pending nil)
     (decklet-edit-refresh)))
 
-(defun decklet-edit--on-cards-deleted (events)
-  "Drop deleted cards in EVENTS from marks and refresh the edit buffer."
-  (when-let* ((buffer (get-buffer decklet-edit-buffer-name)))
-    (with-current-buffer buffer
-      (dolist (event events)
-        (remhash (plist-get event :card-id) decklet-edit--marked))))
-  (decklet-edit--on-card-change))
-
-(add-hook 'decklet-cards-deleted-functions #'decklet-edit--on-cards-deleted)
 (dolist (hook '(decklet-cards-added-functions
+                decklet-cards-deleted-functions
                 decklet-cards-renamed-functions
                 decklet-cards-archived-functions
                 decklet-cards-unarchived-functions

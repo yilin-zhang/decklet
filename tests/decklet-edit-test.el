@@ -11,7 +11,8 @@ The buffer is killed on exit.  BODY can refer to `buf', the edit buffer."
   `(let* ((decklet-edit-buffer-name "*decklet-edit-test*")
           (buf (get-buffer-create decklet-edit-buffer-name)))
      (unwind-protect
-         (with-current-buffer buf
+         (save-window-excursion
+           (switch-to-buffer buf)
            (decklet-edit-mode)
            (decklet-edit-refresh)
            ,@body)
@@ -62,7 +63,6 @@ clears marks so hidden cards cannot be deleted."
       (decklet-edit--goto-card-id (decklet-test--card-id "delta"))
       (decklet-edit-mark-at-point)
       (decklet-remove-card-tags (decklet-test--card-id "delta") '("x"))
-      (decklet-edit-refresh)
       (should-error (decklet-edit-test--confirm #'decklet-edit-delete-card)
                     :type 'user-error)
       (should (equal '("delta" "gamma") (sort (decklet-test--list-words) #'string<)))
