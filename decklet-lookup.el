@@ -40,7 +40,7 @@ Each entry is (NAME . URL), where URL expects a single %s for the word."
     (user-error "No lookup providers configured; set `decklet-lookup-providers'")))
 
 (defun decklet-lookup (word &optional provider)
-  "Lookup WORD in the browser using PROVIDER.
+  "Look up WORD in the browser using PROVIDER.
 PROVIDER should be a key in `decklet-lookup-providers'.
 When WORD is nil, prompt for it.
 When PROVIDER is nil, use `decklet-lookup-default-provider'."
@@ -57,7 +57,7 @@ When PROVIDER is nil, use `decklet-lookup-default-provider'."
         (run-hooks 'decklet-lookup-hook)))))
 
 (defun decklet-lookup-with-provider (word &optional provider)
-  "Lookup WORD using a selected PROVIDER.
+  "Look up WORD using a selected PROVIDER.
 When WORD or PROVIDER is nil, prompt for them."
   (interactive (list nil nil))
   (decklet-lookup--ensure-providers)

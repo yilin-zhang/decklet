@@ -27,7 +27,7 @@
 
 (defun decklet-review-log-file ()
   "Return the path to the Decklet review log JSONL file.
-Every completed rating is appended to this file.  Consumers should
+Ratings, voids and renames are appended to this file.  Consumers should
 treat the file as append-only and parse it one JSON object per line."
   (expand-file-name "review-log.jsonl" decklet-directory))
 
@@ -199,9 +199,8 @@ that record is already in RECORDS, or older than SINCE."
 
 (defun decklet-review-log--refresh-scan (since)
   "Return the scan cache for SINCE, refreshing it when stale.
-Reuses the cached scan and parses only appended bytes when the log
-has merely grown; rescans the day from scratch otherwise.  Returns
-nil when the log file cannot be read."
+Parses only the appended bytes when the log has grown, and rescans the
+day from scratch otherwise.  Returns nil when the log file cannot be read."
   (let* ((file (file-truename (decklet-review-log-file)))
          (size (file-attribute-size (file-attributes file))))
     (when size

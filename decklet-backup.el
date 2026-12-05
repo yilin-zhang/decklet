@@ -202,7 +202,7 @@ chronological order."
 
 (defun decklet-backup-session ()
   "Back up the database when `decklet-backup-automatic' is non-nil.
-Registered by the review and edit modules on their session hooks."
+Meant for session start and quit hooks."
   (when decklet-backup-automatic
     (condition-case err
         (decklet-db-backup)

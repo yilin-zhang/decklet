@@ -6,8 +6,8 @@
 (require 'cl-lib)
 (require 'decklet)
 
-;; `cl-letf' on a C primitive compiles a trampoline on first use, about
-;; 500 ms each, which took the suite from 0.65 s to 5.6 s.
+;; `cl-letf' on a C primitive compiles a slow trampoline on first use,
+;; so turn trampolines off for the suite.
 (setq native-comp-enable-subr-trampolines nil)
 
 ;;; Database fixture
@@ -24,8 +24,8 @@ on exit.  BODY can refer to `tmp-dir', the temporary directory."
           (decklet-db--conn nil)
           (decklet-db--in-operation nil)
           (decklet--fsrs-scheduler nil)
-          ;; Shadow tuner-installed weights so scheduler tests can
-          ;; toggle the override without leaking the global default.
+          ;; Shadow any user-set weights so scheduler tests can toggle the
+          ;; override without leaking the global value.
           (decklet-fsrs-parameters nil)
           ;; Reset id counters so each test mints from a fresh state.
           (decklet-db--last-card-id nil)

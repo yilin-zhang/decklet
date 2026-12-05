@@ -154,7 +154,7 @@ The operations then run left to right on the group's cards: shuffle,
 :last-review, :stability or :difficulty.  (limit N) keeps N cards
 minus those the group handed out today; 0 pauses the group.  A final
 spread interleaves the cards into the queue built so far; otherwise
-they are appended.  See README for examples."
+they are appended.  See docs/customization.md for examples."
   :type '(repeat sexp)
   :set (lambda (symbol value)
          (decklet-queue--compile-order value)

@@ -260,7 +260,7 @@ asks before quitting so you can stay on that card and re-rate it if needed.
 (setopt decklet-review-daily-goal 100)
 ```
 
-The goal only paces you and does not cap the queue. To cap it, use a
+The goal only tracks progress. To cap the queue, use a
 [daily limit](docs/customization.md#daily-limits).
 
 ### Edit Mode Workflow
@@ -294,9 +294,9 @@ lily
 
 ### Data Location
 
-Decklet keeps its data in `decklet-directory` (`~/.emacs.d/decklet/` by
-default). Paths are resolved against `decklet-directory` on use, so changing
-it takes effect without reloading the package:
+Decklet keeps its data in `decklet-directory`. Paths are resolved against
+`decklet-directory` on use, so changing it takes effect without reloading
+the package:
 
 ```emacs-lisp
 (use-package decklet
@@ -380,7 +380,8 @@ Hooks for card events (added, deleted, renamed, rated) are described in
   when the database has changed.
 - Each backup holds the database and the review log, so a restore brings back
   both together.
-- Decklet keeps the newest 20 backups and deletes older ones.
+- Decklet keeps the newest `decklet-backup-prune-max-count` backups and deletes
+  older ones.
 
 `M-x decklet-db-backup` makes a backup now, and `M-x decklet-db-restore`
 restores one you pick from a list, newest first. See
@@ -388,8 +389,7 @@ restores one you pick from a list, newest first. See
 
 ## Extensions
 
-Optional features, such as pronunciation audio, images and review
-statistics, live in the separate
+Optional features live in the separate
 [`decklet-extensions`](https://github.com/yilin-zhang/decklet-extensions)
 repo.
 

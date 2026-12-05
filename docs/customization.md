@@ -183,8 +183,8 @@ archived. To disable this:
 ### Data Location
 
 All data files live under `decklet-directory`: `decklet.sqlite`,
-`review-log.jsonl`, and `decklet-backup-directory` (default `"backups"`,
-resolved relative to `decklet-directory`).
+`review-log.jsonl`, and the backup folder `decklet-backup-directory`,
+resolved relative to `decklet-directory`.
 
 ```emacs-lisp
 (use-package decklet
@@ -195,8 +195,8 @@ resolved relative to `decklet-directory`).
 ### Database
 
 `M-x decklet-open-db-file` opens the database in `sqlite-mode`. Connections
-open on demand and close when the last review or edit buffer closes. Use
-`M-x decklet-disconnect` to close one manually.
+open on demand and close when the last Decklet buffer that uses the database
+closes. Use `M-x decklet-disconnect` to close one manually.
 
 ### Backup
 

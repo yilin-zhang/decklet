@@ -44,7 +44,7 @@ real examples.
 | `(decklet-archive-card CARD-ID)` / `(decklet-unarchive-card CARD-ID)` | archive or unarchive; fires hook if state changes |
 | `(decklet-rate-card CARD-ID GRADE &optional PRIOR-GRADE)` | grade card; fires rated hook |
 
-Review and edit buffers refresh automatically via the field-updated hook.
+Review and edit buffers refresh automatically after each of these calls.
 
 ### Context helpers
 

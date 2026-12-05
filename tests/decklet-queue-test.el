@@ -93,7 +93,7 @@ later group that would also match."
                    (((state :new) (limit -1)))
                    ;; `spread' only places a group, so it comes last.
                    (((state :new) spread shuffle))
-                   ;; The old (SOURCE SPEC) syntax.
+                   ;; A group without a filter form.
                    ((new shuffle))
                    ((:new . shuffle))))
     (should-error (decklet-queue--compile-order order))))

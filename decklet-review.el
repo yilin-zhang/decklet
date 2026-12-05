@@ -29,10 +29,9 @@
 
 (defcustom decklet-review-queue-function #'decklet-queue-due-card-ids
   "Function returning the list of card ids to review.
-Called with no arguments.  Defaults to `decklet-queue-due-card-ids',
-which follows `decklet-review-order'.  Bind dynamically around
-`decklet-review' to run a session over a custom queue; the review
-buffer captures that function for the rest of the session."
+Called with no arguments.  Bind dynamically around `decklet-review' to
+run a session over a custom queue; the review buffer captures that
+function for the rest of the session."
   :type 'function
   :group 'decklet-review)
 
@@ -325,7 +324,7 @@ Each element is centered as its own block when rendered."
 (defun decklet-review--render-component (component)
   "Return the strings to display for COMPONENT, or nil.
 COMPONENT is a component function or a list of them.  A list is joined on
-one line.  The separator gives :separator."
+one line.  For `decklet-review-component-separator', return :separator."
   (cond
    ((eq component 'decklet-review-component-separator) :separator)
    ((functionp component) (ensure-list (funcall component)))
@@ -653,8 +652,8 @@ They were rated from the state the re-rate just replaced."
   "Set CARD-ID as the current card and render the review buffer."
   (setq decklet-current-card-id card-id)
   (decklet-review--reset-ui-state)
-  ;; Extensions such as `decklet-cloze' prepare card presentation before
-  ;; rendering, so run the hook first while isolating subscriber errors.
+  ;; Run the hook before rendering, so subscribers can prepare the card's
+  ;; presentation.
   (decklet-run-hook-isolated 'decklet-review-next-card-hook)
   (decklet-review--render-buffer))
 
@@ -709,8 +708,7 @@ wait for the next learning card."
               (progn
                 (decklet-review-quit)
                 (message "%s" reason))
-            ;; Enter undo on the last card so pressing 1-4 re-rates it
-            ;; instead of grading it a second time.
+            ;; Enter undo on the last card, so pressing 1-4 re-rates it.
             (push (pop decklet-review--trail-past) decklet-review--trail-future)
             (decklet-review--present-card
              (plist-get (decklet-review--trail-current-entry) :card-id))))))))
@@ -918,8 +916,8 @@ The original rating stays in the DB until the card is re-rated."
 
 (defun decklet-review--drop-session-cards (events &optional reset-queue)
   "Drop cards in EVENTS from review session state and sync counters.
-When RESET-QUEUE is non-nil, clear the pending queue instead of
-pruning individual IDs."
+When RESET-QUEUE is non-nil, clear the whole pending queue.
+Otherwise remove only the dropped IDs."
   (let* ((ids (mapcar (lambda (event) (plist-get event :card-id)) events))
          (current-dropped (memql decklet-current-card-id ids)))
     (when current-dropped

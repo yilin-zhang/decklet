@@ -381,7 +381,7 @@ Signal a `user-error' if point is not on a card row."
                    (propertize "*" 'face 'decklet-edit-mark-indicator-face)))))
 
 (defun decklet-edit--unmark-all ()
-  "Clear all mark in the edit view."
+  "Clear all marks in the edit view."
   (clrhash decklet-edit--marked)
   (remove-overlays (point-min) (point-max) 'decklet-mark t))
 
@@ -439,7 +439,7 @@ selection.  Otherwise, mark the card at point and move to the next line."
     (forward-line 1)))
 
 (defun decklet-edit-unmark-all ()
-  "Clear all mark in the edit view."
+  "Clear all marks in the edit view."
   (interactive nil decklet-edit-mode)
   (decklet-edit--unmark-all)
   (message "Cleared all marks"))
@@ -533,7 +533,7 @@ selection.  Otherwise, mark the card at point and move to the next line."
 
 (defun decklet-edit-archive-card ()
   "Archive marked cards, or the card at point.
-Under the `archived' filter, the action is unarchive instead."
+Under the `archived' filter, unarchive them."
   (interactive nil decklet-edit-mode)
   (let* ((marked (decklet-edit--marked-card-ids))
          (card-ids (or marked (list (decklet-edit--card-id-at-point))))

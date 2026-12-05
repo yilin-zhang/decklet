@@ -45,7 +45,7 @@ Use this to clean up what lives as long as the connection, such as
 sidecar processes or caches.")
 
 (defvar-local decklet-db--session-buffer nil
-  "Non-nil in the review and edit buffers, which hold the Decklet session.
+  "Non-nil in buffers that hold the Decklet session.
 The DB connection stays open while any of them lives.")
 
 (defconst decklet-db--card-columns
@@ -142,8 +142,7 @@ still present in `buffer-list'."
 
 (defun decklet-db--disconnect-if-idle ()
   "Disconnect the DB when no session buffer is open.
-Used after one-shot work outside a session, such as loading or saving
-a card back, which opens the connection lazily."
+Used after one-shot work outside a session, which opens the connection lazily."
   (unless (decklet-db--session-buffers)
     (decklet-db--disconnect)))
 
@@ -166,7 +165,7 @@ outermost form exits."
     (decklet-db--disconnect)))
 
 (defun decklet-disconnect ()
-  "Close the Decklet review and edit buffers, then disconnect the DB."
+  "Kill all Decklet session buffers, then disconnect the DB."
   (interactive)
   (let ((buffers (decklet-db--session-buffers))
         (had-conn decklet-db--conn))
