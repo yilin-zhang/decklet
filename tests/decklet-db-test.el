@@ -9,7 +9,7 @@
 (ert-deftest decklet-test-db-scheduling-writes-keep-user-fields ()
   "Rating and renaming a card leave its hint, back and tags alone."
   (decklet-test--with-temp-db
-    (decklet--add-card "lucid")
+    (decklet-add-card "lucid")
     (let ((id (decklet-test--card-id "lucid")))
       (decklet-set-card-hint id "adj.")
       (decklet-set-card-back id "clear and bright")
@@ -131,10 +131,10 @@ disconnects when the body signals an error."
       ;; If disconnect did not clear the counter, minting in `other-dir'
       ;; would stay near wall-clock time and fall below SEEDED-ID.
       (decklet-with-db
-        (decklet--add-card "first"))
+        (decklet-add-card "first"))
       (let ((decklet-directory other-dir))
         (decklet-with-db
-          (let ((next-id (plist-get (decklet--add-card "second") :card-id)))
+          (let ((next-id (plist-get (decklet-add-card "second") :card-id)))
             (should (> next-id seeded-id))))))))
 
 ;;; Due queries

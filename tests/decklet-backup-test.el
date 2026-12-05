@@ -39,11 +39,11 @@ would show up as a second file."
     (let ((stamps '("20260101T000001Z" "20260101T000002Z" "20260101T000003Z")))
       (cl-letf (((symbol-function 'decklet-backup--timestamp)
                  (lambda () (pop stamps))))
-        (decklet--add-card "backup-word")
+        (decklet-add-card "backup-word")
         (decklet-db-backup)
         (decklet-db-backup)
         (should (= 1 (length (decklet-backup--backup-files))))
-        (decklet--add-card "another-word")
+        (decklet-add-card "another-word")
         (decklet-db-backup)
         (should (= 2 (length (decklet-backup--backup-files))))))))
 
@@ -52,7 +52,7 @@ would show up as a second file."
 A deck with no review history still gets an empty log copy, so the
 backup can be restored."
   (decklet-test--with-temp-db
-    (decklet--add-card "unrated")
+    (decklet-add-card "unrated")
     (decklet-db-backup)
     (should (string-empty-p
              (decklet-test--file-string
@@ -92,7 +92,7 @@ backup can be restored."
 (ert-deftest decklet-test-backup-restore-auto-disconnects-without-session ()
   "Restore respects pre-connect guards, backs up live data, and drops journals."
   (decklet-test--with-temp-db
-    (decklet--add-card "live-word")
+    (decklet-add-card "live-word")
     (let* ((backup-dir (decklet-backup--directory))
            (db-file (decklet-db-file))
            (log-file (decklet-review-log-file))
@@ -144,7 +144,7 @@ backup can be restored."
   "Restore refuses while a card back has unsaved edits, leaving the DB as is.
 Saving that edit later would write it into the restored database."
   (decklet-test--with-temp-db
-    (decklet--add-card "kept")
+    (decklet-add-card "kept")
     (decklet-db--disconnect)
     (let* ((backup-dir (decklet-backup--directory))
            (db-file (decklet-db-file))

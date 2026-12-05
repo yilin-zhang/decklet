@@ -27,7 +27,7 @@ the buffer and its edit."
                                              (?d nil "old-back")
                                              (?c t "old-back")))
     (decklet-test--with-temp-db
-      (decklet--add-card "bright")
+      (decklet-add-card "bright")
       (decklet-set-card-back (decklet-test--card-id "bright") "old-back")
       (let ((buf (decklet-card-back-test--open "bright")))
         (unwind-protect
@@ -47,7 +47,7 @@ the buffer and its edit."
 (ert-deftest decklet-test-card-back-reopen-keeps-unsaved-edits ()
   "Reopening a modified card back keeps its unsaved edits, even after rename."
   (decklet-test--with-temp-db
-    (let* ((id (plist-get (decklet--add-card "glow") :card-id))
+    (let* ((id (plist-get (decklet-add-card "glow") :card-id))
            (buf (decklet-card-back-test--open "glow")))
       (unwind-protect
           (progn
@@ -63,8 +63,8 @@ the buffer and its edit."
 (ert-deftest decklet-test-card-back-delete-and-narrow-preserve-content ()
   "Saving while narrowed writes the full buffer; deleting preserves modified drafts."
   (decklet-test--with-temp-db
-    (let* ((id (plist-get (decklet--add-card "glow") :card-id))
-           (clean-id (plist-get (decklet--add-card "clean") :card-id))
+    (let* ((id (plist-get (decklet-add-card "glow") :card-id))
+           (clean-id (plist-get (decklet-add-card "clean") :card-id))
            (buf (decklet-card-back-test--open "glow"))
            (clean-buf (decklet-card-back-test--open "clean"))
            (reopened nil))
@@ -86,7 +86,7 @@ the buffer and its edit."
             (should-not (buffer-live-p clean-buf))
             (decklet-delete-card id)
             (should (buffer-live-p buf))
-            (let ((new-id (plist-get (decklet--add-card "glow") :card-id)))
+            (let ((new-id (plist-get (decklet-add-card "glow") :card-id)))
               (setq reopened (decklet-card-back-test--open "glow"))
               (should-not (eq reopened buf))
               ;; Detached drafts are skipped by `save-some-buffers' and do not
@@ -103,7 +103,7 @@ the buffer and its edit."
   "Saving a card back with no review or edit open writes it and disconnects.
 The save opens the connection itself, so it must not leave it open."
   (decklet-test--with-temp-db
-    (decklet--add-card "calm")
+    (decklet-add-card "calm")
     (let ((buf (decklet-card-back-test--open "calm")))
       (decklet-db--disconnect)
       (unwind-protect

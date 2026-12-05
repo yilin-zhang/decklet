@@ -20,7 +20,7 @@
     (should-not (decklet-test--list-words))
     ;; A dangling transaction would make this BEGIN fail.
     (with-sqlite-transaction (decklet-db--ensure)
-      (decklet--add-card "after"))
+      (decklet-add-card "after"))
     (should (equal '("after") (decklet-test--list-words)))))
 
 ;;; Batch format
@@ -51,8 +51,8 @@ collapse."
 (ert-deftest decklet-test-batch-readd-merges-tags ()
   "Re-adding a word in a batch merges tags and preserves existing hints."
   (decklet-test--with-temp-db
-    (let ((id (plist-get (decklet--add-card "rose") :card-id))
-          (bare-id (plist-get (decklet--add-card "fern") :card-id)))
+    (let ((id (plist-get (decklet-add-card "rose") :card-id))
+          (bare-id (plist-get (decklet-add-card "fern") :card-id)))
       (decklet-set-card-tags id '("reading"))
       (decklet-set-card-hint id "my rose hint")
       (with-temp-buffer

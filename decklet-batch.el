@@ -121,7 +121,7 @@ Each lifecycle hook fires once with the events of the whole batch."
             (dolist (card cards)
               (let* ((word (plist-get card :word))
                      (hint (plist-get card :hint))
-                     (result (decklet--add-card word))
+                     (result (decklet-add-card word))
                      (card-id (plist-get result :card-id)))
                 (pcase (plist-get result :status)
                   ('added     (cl-incf added))

@@ -248,75 +248,77 @@ Return the card's word."
         (decklet-set-card-hint card-id new-hint)))
     word))
 
-(defun decklet--add-card (word)
-  "Add WORD as a new card and return a plist describing what happened.
+(defun decklet-add-card (word)
+  "Add WORD to the deck and return a plist describing what happened.
 The plist has the touched card's :card-id, a :message for the user,
 and a :status of `added' for a new card, `refreshed' when an unreviewed
 card got a new added date, or `exists' when nothing changed.  Only an
-added card fires `decklet-cards-added-functions'."
-  (setq word (decklet--normalize-word word))
-  (let* ((row (decklet-db--select-card-row-by-word word))
-         (meta (and row (decklet-db--row->card-meta row))))
-    (cond
-     ;; A brand-new word gets a row and one added event.
-     ((null meta)
-      (let ((now (decklet--now)))
-        (setq meta (make-decklet-card-meta :card-id (decklet-db--mint-card-id)))
-        (setf (decklet-card-meta-added-date meta) now)
-        (setf (decklet-card-meta-due meta) now)
-        (decklet-db--insert-card word meta)
-        (let ((card-id (decklet-card-meta-card-id meta)))
-          (decklet-fire-one-card-event 'decklet-cards-added-functions
-                                       :card-id card-id)
-          (list :card-id card-id
-                :status 'added
-                :message (format "Added \"%s\" to the deck. " word)))))
-     ;; An archived card is left archived and reported explicitly.
-     ((plist-get row :archived-at)
-      (list :card-id (decklet-card-meta-card-id meta)
-            :status 'exists
-            :message (format "Word \"%s\" already exists in the deck (archived). " word)))
-     ;; A reviewed card is left alone.  A still-new card is refreshed
-     ;; only when `decklet-add-and-refresh' is on.
-     ((or (not (eq (decklet-card-meta-effective-state meta) :new))
-          (not decklet-add-and-refresh))
-      (list :card-id (decklet-card-meta-card-id meta)
-            :status 'exists
-            :message (format "Word \"%s\" already exists in the deck. " word)))
-     ;; Refresh the existing new card in place and keep its card-id.
-     (t
-      (let ((now (decklet--now))
-            (card-id (decklet-card-meta-card-id meta)))
-        (setf (decklet-card-meta-added-date meta) now)
-        (setf (decklet-card-meta-due meta) now)
-        (decklet-db--update-card-meta card-id meta)
-        (decklet-fire-one-card-event 'decklet-cards-field-updated-functions
-                                     :card-id card-id :field 'added-date)
-        (list :card-id card-id
-              :status 'refreshed
-              :message (format "Refreshed the added date of existing new word \"%s\". " word)))))))
+added card fires `decklet-cards-added-functions'.
 
-(defun decklet-add-card (word)
-  "Add WORD, then offer hint and tag editing when called interactively."
+When called interactively, loop to offer hint and tag editing and adding
+more words."
   (interactive (list (read-string "Word to add: ")))
-  (let ((interactive-p (called-interactively-p 'any))
-        (more t))
-    (decklet-with-db
-      (while more
-        (let* ((result (decklet--add-card word))
-               (card-id (plist-get result :card-id))
-               (report (plist-get result :message))
-               (editing interactive-p))
-          (setq more nil)
-          (while editing
-            (pcase (read-char-choice
-                    (concat report "Add another? (y/n, ENTER=yes, H=hint, t=tags): ")
-                    '(?y ?n ?\r ?H ?t))
-              (?H (decklet-prompt-set-hint card-id))
-              (?t (decklet-prompt-set-tags card-id))
-              ((or ?y ?\r)
-               (setq word (read-string "Word to add: ") more t editing nil))
-              (?n (setq editing nil)))))))))
+  (if (called-interactively-p 'any)
+      (decklet-with-db
+        (let ((more t)
+              (result nil))
+          (while more
+            (setq result (decklet-add-card word)
+                  more nil)
+            (let ((card-id (plist-get result :card-id))
+                  (report (plist-get result :message))
+                  (editing t))
+              (while editing
+                (pcase (read-char-choice
+                        (concat report "Add another? (y/n, ENTER=yes, H=hint, t=tags): ")
+                        '(?y ?n ?\r ?H ?t))
+                  (?H (decklet-prompt-set-hint card-id))
+                  (?t (decklet-prompt-set-tags card-id))
+                  ((or ?y ?\r)
+                   (setq word (read-string "Word to add: ") more t editing nil))
+                  (?n (setq editing nil))))))
+          result))
+    (setq word (decklet--normalize-word word))
+    (let* ((row (decklet-db--select-card-row-by-word word))
+           (meta (and row (decklet-db--row->card-meta row))))
+      (cond
+       ;; A brand-new word gets a row and one added event.
+       ((null meta)
+        (let ((now (decklet--now)))
+          (setq meta (make-decklet-card-meta :card-id (decklet-db--mint-card-id)))
+          (setf (decklet-card-meta-added-date meta) now)
+          (setf (decklet-card-meta-due meta) now)
+          (decklet-db--insert-card word meta)
+          (let ((card-id (decklet-card-meta-card-id meta)))
+            (decklet-fire-one-card-event 'decklet-cards-added-functions
+                                         :card-id card-id)
+            (list :card-id card-id
+                  :status 'added
+                  :message (format "Added \"%s\" to the deck. " word)))))
+       ;; An archived card is left archived and reported explicitly.
+       ((plist-get row :archived-at)
+        (list :card-id (decklet-card-meta-card-id meta)
+              :status 'exists
+              :message (format "Word \"%s\" already exists in the deck (archived). " word)))
+       ;; A reviewed card is left alone.  A still-new card is refreshed
+       ;; only when `decklet-add-and-refresh' is on.
+       ((or (not (eq (decklet-card-meta-effective-state meta) :new))
+            (not decklet-add-and-refresh))
+        (list :card-id (decklet-card-meta-card-id meta)
+              :status 'exists
+              :message (format "Word \"%s\" already exists in the deck. " word)))
+       ;; Refresh the existing new card in place and keep its card-id.
+       (t
+        (let ((now (decklet--now))
+              (card-id (decklet-card-meta-card-id meta)))
+          (setf (decklet-card-meta-added-date meta) now)
+          (setf (decklet-card-meta-due meta) now)
+          (decklet-db--update-card-meta card-id meta)
+          (decklet-fire-one-card-event 'decklet-cards-field-updated-functions
+                                       :card-id card-id :field 'added-date)
+          (list :card-id card-id
+                :status 'refreshed
+                :message (format "Refreshed the added date of existing new word \"%s\". " word))))))))
 
 (provide 'decklet-deck)
 ;;; decklet-deck.el ends here

@@ -21,8 +21,8 @@
 (ert-deftest decklet-test-review-daily-goal-hook-fires-once ()
   "The daily-goal hook fires once, on the rating that reaches the goal."
   (decklet-test--with-temp-db
-    (decklet--add-card "first")
-    (decklet--add-card "second")
+    (decklet-add-card "first")
+    (decklet-add-card "second")
     (let* ((decklet-review-daily-goal 1)
            (hook-count 0)
            (decklet-review-daily-goal-reached-hook
@@ -41,7 +41,7 @@
 Confirming the undone cards walks forward again, and review then
 resumes with the card that was showing before the undo."
   (decklet-test--with-temp-db
-    (dolist (word '("a" "b" "c")) (decklet--add-card word))
+    (dolist (word '("a" "b" "c")) (decklet-add-card word))
     (let ((a (decklet-test--card-id "a"))
           (b (decklet-test--card-id "b"))
           (c (decklet-test--card-id "c")))
@@ -66,7 +66,7 @@ resumes with the card that was showing before the undo."
 (ert-deftest decklet-test-review-undo-skips-deleted-cards ()
   "Undo passes over a card deleted after it was reviewed."
   (decklet-test--with-temp-db
-    (dolist (word '("a" "b" "c")) (decklet--add-card word))
+    (dolist (word '("a" "b" "c")) (decklet-add-card word))
     (let ((a (decklet-test--card-id "a"))
           (b (decklet-test--card-id "b"))
           (c (decklet-test--card-id "c")))
@@ -86,7 +86,7 @@ resumes with the card that was showing before the undo."
 Void records are written after the replacement rating so an interrupted
 write still leaves the replacement on disk."
   (decklet-test--with-temp-db
-    (dolist (word '("a" "b" "c")) (decklet--add-card word))
+    (dolist (word '("a" "b" "c")) (decklet-add-card word))
     (let ((a (decklet-test--card-id "a"))
           (b (decklet-test--card-id "b"))
           (c (decklet-test--card-id "c")))
@@ -131,9 +131,9 @@ write still leaves the replacement on disk."
 Re-rating applies the new grade to the trail entry's `:pre-meta', so the
 predicted intervals must come from that state too."
   (decklet-test--with-temp-db
-    (let* ((id (plist-get (decklet--add-card "lucid") :card-id))
+    (let* ((id (plist-get (decklet-add-card "lucid") :card-id))
            ;; A second due card keeps the session open after the grade.
-           (other (plist-get (decklet--add-card "vivid") :card-id))
+           (other (plist-get (decklet-add-card "vivid") :card-id))
            (seen nil))
       (decklet-test-review--in-session
         (setq decklet-current-card-id id
@@ -161,8 +161,8 @@ predicted intervals must come from that state too."
   "Re-rating a card during undo drops any copy waiting in the pending queue."
   (decklet-test--with-temp-db
     (let ((decklet-review-order '(((state :new) (sort :added :asc))))
-          (a (plist-get (decklet--add-card "a") :card-id))
-          (b (plist-get (decklet--add-card "b") :card-id)))
+          (a (plist-get (decklet-add-card "a") :card-id))
+          (b (plist-get (decklet-add-card "b") :card-id)))
       (decklet-test-review--in-session
         (setq decklet-current-card-id a
               decklet-review--due-card-ids (list b))
@@ -182,7 +182,7 @@ predicted intervals must come from that state too."
 (ert-deftest decklet-test-review-retag-drops-pending-queue ()
   "Changing a card's tags drops the pending queue, which was grouped by tags."
   (decklet-test--with-temp-db
-    (let* ((id (plist-get (decklet--add-card "rose") :card-id))
+    (let* ((id (plist-get (decklet-add-card "rose") :card-id))
            (decklet-review--due-card-ids (list id)))
       (decklet-set-card-tags id '("medicine"))
       (should-not decklet-review--due-card-ids))))

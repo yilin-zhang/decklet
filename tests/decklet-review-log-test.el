@@ -11,7 +11,7 @@
 A first review records null memory data and zero elapsed days; the
 next review starts from the memory state the first one produced."
   (decklet-test--with-temp-db
-    (decklet--add-card "inveigh")
+    (decklet-add-card "inveigh")
     (let* ((card-id (decklet-test--card-id "inveigh"))
            (first-id (decklet-rate-card card-id 3))
            (second-id (decklet-rate-card card-id 3)))
@@ -43,7 +43,7 @@ next review starts from the memory state the first one produced."
 (ert-deftest decklet-test-review-log-rename-card-appends-rename ()
   "`decklet-set-card-word' logs a rename event with both words."
   (decklet-test--with-temp-db
-    (decklet--add-card "colour")
+    (decklet-add-card "colour")
     (let ((id (decklet-test--card-id "colour")))
       (decklet-set-card-word id "color")
       (let ((rec (car (decklet-test--read-log))))

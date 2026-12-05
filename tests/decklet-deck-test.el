@@ -32,13 +32,13 @@ Re-adding an already reviewed card leaves it unchanged."
                     "alpha" :last-review nil :timestamp old-ts))
            (reviewed-id (decklet-test--add-card-meta
                          "beta" :state :review :timestamp old-ts)))
-      (let ((refreshed (decklet--add-card "alpha")))
+      (let ((refreshed (decklet-add-card "alpha")))
         (should (eq 'refreshed (plist-get refreshed :status)))
         (should (= new-id (plist-get refreshed :card-id)))
         (should-not (equal old-ts
                            (decklet-card-meta-added-date
                             (decklet-get-card-meta new-id)))))
-      (let ((existing (decklet--add-card "beta")))
+      (let ((existing (decklet-add-card "beta")))
         (should (eq 'exists (plist-get existing :status)))
         (should (equal old-ts
                        (decklet-card-meta-due
@@ -47,11 +47,11 @@ Re-adding an already reviewed card leaves it unchanged."
 (ert-deftest decklet-test-deck-delete-and-readd-mints-new-id ()
   "Deleting then re-adding a word gives the new card a fresh id, even after restart."
   (decklet-test--with-temp-db
-    (decklet--add-card "beta")
+    (decklet-add-card "beta")
     (let ((first (decklet-test--card-id "beta")))
       (decklet-delete-card first)
       (decklet-db--disconnect)
-      (decklet--add-card "beta")
+      (decklet-add-card "beta")
       (should-not (= first (decklet-test--card-id "beta"))))))
 
 ;;; Rating commit
@@ -60,7 +60,7 @@ Re-adding an already reviewed card leaves it unchanged."
   "A failure after the DB write leaves the rating standing in the log.
 Only a failed DB write retires the freshly written log record."
   (decklet-test--with-temp-db
-    (decklet--add-card "w")
+    (decklet-add-card "w")
     (let ((id (decklet-test--card-id "w")))
       (cl-letf (((symbol-function 'decklet-fire-one-card-event)
                  (lambda (&rest _) (error "Hook dispatch failed"))))
@@ -73,7 +73,7 @@ Only a failed DB write retires the freshly written log record."
 (ert-deftest decklet-test-deck-rating-voids-log-when-db-write-fails ()
   "A failed DB write retires the log record written for the rating."
   (decklet-test--with-temp-db
-    (decklet--add-card "w")
+    (decklet-add-card "w")
     (let ((id (decklet-test--card-id "w")))
       (cl-letf (((symbol-function 'decklet-db--update-card-meta)
                  (lambda (&rest _) (error "Disk full"))))
@@ -89,7 +89,7 @@ Only a failed DB write retires the freshly written log record."
 (ert-deftest decklet-test-deck-tags-normalize-and-validate ()
   "Tags are stored sorted without duplicates; invalid tags are rejected."
   (decklet-test--with-temp-db
-    (let ((id (plist-get (decklet--add-card "rose") :card-id)))
+    (let ((id (plist-get (decklet-add-card "rose") :card-id)))
       (decklet-set-card-tags id '("botany"))
       (should (equal (decklet-add-card-tags id '("flower" "botany"))
                      '("botany" "flower")))

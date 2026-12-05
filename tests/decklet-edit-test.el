@@ -32,7 +32,7 @@ Declining the confirmation deletes nothing and keeps the marks.  Marks on
 cards deleted elsewhere do not break bulk delete, and switching filters
 clears marks so hidden cards cannot be deleted."
   (decklet-test--with-temp-db
-    (dolist (w '("alpha" "beta" "gamma" "delta")) (decklet--add-card w))
+    (dolist (w '("alpha" "beta" "gamma" "delta")) (decklet-add-card w))
     (decklet-edit-test--with-buffer
       (decklet-edit--goto-card-id (decklet-test--card-id "alpha"))
       (decklet-edit-mark-at-point)

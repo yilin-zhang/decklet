@@ -34,6 +34,7 @@ real examples.
 
 | Function | Effect |
 |---|---|
+| `(decklet-add-card WORD)` | add or refresh a card; returns a plist with `:card-id` and `:status` |
 | `(decklet-set-card-hint CARD-ID HINT)` | update hint; fires field-updated hook |
 | `(decklet-set-card-back CARD-ID CONTENT)` | update card back; fires field-updated hook |
 | `(decklet-set-card-tags CARD-ID TAGS)` | replace tags; fires field-updated hook with `:field tags` if changed |
