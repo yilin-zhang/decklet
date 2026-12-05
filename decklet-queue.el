@@ -161,6 +161,24 @@ they are appended.  See docs/customization.md for examples."
          (set-default symbol value))
   :group 'decklet-review)
 
+(defun decklet-queue--bucket (groups tags-by-card items state-fn id-fn)
+  "Partition ITEMS into one list per group in GROUPS.
+STATE-FN and ID-FN extract an item's state and card id; TAGS-BY-CARD
+maps card ids to tag lists, or is nil when no group checks tags."
+  (let ((buckets (make-vector (length groups) nil)))
+    (dolist (item items)
+      (let* ((state (funcall state-fn item))
+             (card-id (funcall id-fn item))
+             ;; Deleted cards have no tags, so only untagged filters match.
+             (tags (and tags-by-card (gethash card-id tags-by-card)))
+             (index (cl-position-if
+                     (lambda (group)
+                       (funcall (plist-get group :match) state tags))
+                     groups)))
+        (when index
+          (push item (aref buckets index)))))
+    (mapcar #'nreverse buckets)))
+
 (defun decklet-queue--build (&optional time)
   "Build the review queue for TIME, shared by drawing and counters.
 The result is a plist with :due, every due card, :queue, the queue,
@@ -179,40 +197,22 @@ reuse the queue so counter refreshes do not reshuffle cards."
          (tags-by-card
           (when (memq 'tag (flatten-tree (mapcar #'car decklet-review-order)))
             (decklet-db--tag-map)))
-         ;; (funcall group-index :new 7) => 2, or nil when no group matches
-         (group-index
-          (lambda (state card-id)
-            ;; Deleted cards have no tags, so only untagged filters match.
-            (cl-position-if (lambda (group)
-                              (funcall (plist-get group :match)
-                                       state
-                                       (and tags-by-card
-                                            (gethash card-id tags-by-card))))
-                            groups)))
-         (bucket
-          (lambda (items state-fn id-fn)
-            (let ((buckets (make-vector (length groups) nil)))
-              (dolist (item items)
-                (let ((index (funcall group-index
-                                      (funcall state-fn item)
-                                      (funcall id-fn item))))
-                  (when index
-                    (push item (aref buckets index)))))
-              (mapcar #'nreverse buckets))))
          ;; One list of DUE-CARDS per group, in group order.
          (due-by-group
-          (funcall bucket due-cards
-                   (lambda (c) (plist-get c :effective-state))
-                   (lambda (c) (plist-get c :card-id))))
+          (decklet-queue--bucket
+           groups tags-by-card due-cards
+           (lambda (c) (plist-get c :effective-state))
+           (lambda (c) (plist-get c :card-id))))
          ;; Distinct cards each group handed out today, in group order.
          (used-by-group
           (mapcar (lambda (ratings)
                     (length (seq-uniq (mapcar (lambda (r) (plist-get r :card_id))
                                               ratings))))
-                  (funcall bucket ratings-today
-                           (lambda (r) (decklet--normalize-fsrs-state
-                                        (plist-get r :pre_effective_state)))
-                           (lambda (r) (plist-get r :card_id)))))
+                  (decklet-queue--bucket
+                   groups tags-by-card ratings-today
+                   (lambda (r) (decklet--normalize-fsrs-state
+                                (plist-get r :pre_effective_state)))
+                   (lambda (r) (plist-get r :card_id)))))
          ;; (DAY-START ORDER DUE-BY-GROUP USED-BY-GROUP), the cache key
          (inputs (list day-start (copy-tree decklet-review-order)
                        due-by-group used-by-group)))
@@ -248,21 +248,21 @@ reuse the queue so counter refreshes do not reshuffle cards."
 Their `-remaining' companions count what the queue still hands out,
 and `:limited' is non-nil when a daily limit holds cards back."
   (let* ((now (current-time))
-         (built (decklet-queue--build now))
-         (count (lambda (key &rest states)
-                  (cl-count-if (lambda (card)
-                                 (memq (plist-get card :effective-state) states))
-                               (plist-get built key)))))
-    (list :reviewed (decklet-db--reviewed-count
-                     (decklet-day-start-time now)
-                     (decklet--next-day-start-time now))
-          :due-review (funcall count :due :review)
-          :due-learning (funcall count :due :learning :relearning)
-          :new (funcall count :due :new)
-          :due-review-remaining (funcall count :queue :review)
-          :due-learning-remaining (funcall count :queue :learning :relearning)
-          :new-remaining (funcall count :queue :new)
-          :limited (plist-get built :limited))))
+         (built (decklet-queue--build now)))
+    (cl-flet ((count (key &rest states)
+                (cl-count-if (lambda (card)
+                               (memq (plist-get card :effective-state) states))
+                             (plist-get built key))))
+      (list :reviewed (decklet-db--reviewed-count
+                       (decklet-day-start-time now)
+                       (decklet--next-day-start-time now))
+            :due-review (count :due :review)
+            :due-learning (count :due :learning :relearning)
+            :new (count :due :new)
+            :due-review-remaining (count :queue :review)
+            :due-learning-remaining (count :queue :learning :relearning)
+            :new-remaining (count :queue :new)
+            :limited (plist-get built :limited)))))
 
 (provide 'decklet-queue)
 ;;; decklet-queue.el ends here

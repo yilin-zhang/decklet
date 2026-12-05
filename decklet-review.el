@@ -684,6 +684,26 @@ wait for the next learning card."
   "Return the current learning day and a copy of the review rules."
   (list (decklet-day-start-time) (copy-tree decklet-review-order)))
 
+(defun decklet-review--present-trail-entry ()
+  "Present the card at the head of the undo trail."
+  (decklet-review--present-card
+   (plist-get (decklet-review--trail-current-entry) :card-id)))
+
+(defun decklet-review--finish-or-revisit-last (reason)
+  "End the review session with REASON, or step back into the last card."
+  (decklet-review--cancel-hint-timer)
+  (setq decklet-current-card-id nil)
+  (if (or (null decklet-review--trail-past)
+          (condition-case nil
+              (y-or-n-p (format "%s. Quit review? " reason))
+            (quit nil)))
+      (progn
+        (decklet-review-quit)
+        (message "%s" reason))
+    ;; Enter undo on the last card, so pressing 1-4 re-rates it.
+    (push (pop decklet-review--trail-past) decklet-review--trail-future)
+    (decklet-review--present-trail-entry)))
+
 (defun decklet-review--advance ()
   "Show the next card from the trail or the due queue, or quit."
   (unless (equal decklet-review--queue-context (decklet-review--queue-context))
@@ -691,27 +711,14 @@ wait for the next learning card."
       (setq decklet-review--due-card-ids nil))
     (setq decklet-review--queue-context (decklet-review--queue-context)))
   (if (decklet-review--undo-in-progress-p)
-      (decklet-review--present-card
-       (plist-get (decklet-review--trail-current-entry) :card-id))
+      (decklet-review--present-trail-entry)
     (let ((queue-fn decklet-review--queue-function))
       (unless decklet-review--due-card-ids
         (setq decklet-review--due-card-ids (funcall queue-fn)))
       (if decklet-review--due-card-ids
           (decklet-review--present-card (pop decklet-review--due-card-ids))
-        (let ((reason (decklet-review--nothing-due-message queue-fn)))
-          (decklet-review--cancel-hint-timer)
-          (setq decklet-current-card-id nil)
-          (if (or (null decklet-review--trail-past)
-                  (condition-case nil
-                      (y-or-n-p (format "%s. Quit review? " reason))
-                    (quit nil)))
-              (progn
-                (decklet-review-quit)
-                (message "%s" reason))
-            ;; Enter undo on the last card, so pressing 1-4 re-rates it.
-            (push (pop decklet-review--trail-past) decklet-review--trail-future)
-            (decklet-review--present-card
-             (plist-get (decklet-review--trail-current-entry) :card-id))))))))
+        (decklet-review--finish-or-revisit-last
+         (decklet-review--nothing-due-message queue-fn))))))
 
 (defun decklet-review-next-card ()
   "Review the next due card.
@@ -729,13 +736,18 @@ When current list is empty, re-check for due cards and continue if any exist."
             decklet-review--trail-past)))
   (decklet-review--advance))
 
+(defun decklet-review--reset-session ()
+  "Clear review session globals."
+  (setq decklet-current-card-id nil
+        decklet-review--due-card-ids nil
+        decklet-review--queue-context nil
+        decklet-review--trail-past nil
+        decklet-review--trail-future nil))
+
 (defun decklet-review--on-kill-buffer ()
   "Clear the review session state when the review buffer is killed.
 This runs for `decklet-review-quit' and for a plain `kill-buffer' alike."
-  (setq decklet-current-card-id nil
-        decklet-review--due-card-ids nil
-        decklet-review--trail-past nil
-        decklet-review--trail-future nil)
+  (decklet-review--reset-session)
   (decklet-review--reset-ui-state)
   (unless (decklet-db--session-buffers (current-buffer))
     (decklet-card-back-release t))
@@ -795,8 +807,7 @@ The original rating stays in the DB until the card is re-rated."
     (unless (decklet-review--undo-in-progress-p)
       (push decklet-current-card-id decklet-review--due-card-ids))
     (push (pop decklet-review--trail-past) decklet-review--trail-future)
-    (decklet-review--present-card
-     (plist-get (decklet-review--trail-current-entry) :card-id))))
+    (decklet-review--present-trail-entry)))
 
 (defun decklet-review-rate-again ()
   "Rate the current word as `again'."
@@ -862,26 +873,25 @@ The original rating stays in the DB until the card is re-rated."
     (kill-buffer existing))
   (let ((queue-fn decklet-review-queue-function))
     (decklet-with-db
-      (setq decklet-review--due-card-ids (funcall queue-fn))
-      (setq decklet-review--queue-context (decklet-review--queue-context))
-      (if (null decklet-review--due-card-ids)
-          (message "%s" (decklet-review--nothing-due-message queue-fn))
-        (setq decklet-current-card-id nil
-              decklet-review--trail-past nil
-              decklet-review--trail-future nil)
-        (let ((buffer (get-buffer-create decklet-review-buffer-name))
-              (started nil))
-          (unwind-protect
-              (progn
-                (with-current-buffer buffer
-                  (decklet-review-mode))
-                (switch-to-buffer buffer)
-                (run-hooks 'decklet-review-start-hook)
-                (decklet-review--refresh-counter)
-                (decklet-review--advance)
-                (setq started t))
-            (unless started
-              (kill-buffer buffer))))))))
+      (let ((due (funcall queue-fn)))
+        (if (null due)
+            (message "%s" (decklet-review--nothing-due-message queue-fn))
+          (decklet-review--reset-session)
+          (setq decklet-review--due-card-ids due
+                decklet-review--queue-context (decklet-review--queue-context))
+          (let ((buffer (get-buffer-create decklet-review-buffer-name))
+                (started nil))
+            (unwind-protect
+                (progn
+                  (with-current-buffer buffer
+                    (decklet-review-mode))
+                  (switch-to-buffer buffer)
+                  (run-hooks 'decklet-review-start-hook)
+                  (decklet-review--refresh-counter)
+                  (decklet-review--advance)
+                  (setq started t))
+              (unless started
+                (kill-buffer buffer)))))))))
 
 ;; Backup (see `decklet-backup-automatic')
 (add-hook 'decklet-review-start-hook #'decklet-backup-session)
