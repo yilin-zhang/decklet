@@ -17,8 +17,8 @@
   "A spread group is interleaved into what the preceding groups gathered."
   (decklet-test--with-temp-db
     (let* ((decklet-review-order
-            '(((state :review) (sort :due :asc))
-              ((state :new) (sort :added :asc) spread)))
+            '((:filter (state :review) :order (:due :asc))
+              (:filter (state :new) :order (:added :asc) :spread t)))
            (now (current-time))
            (at (lambda (secs)
                  (decklet-test--ts (time-add now (seconds-to-time secs))))))
@@ -41,9 +41,9 @@ It stays there when that group's limit is spent, so it never reaches a
 later group that would also match."
   (decklet-test--with-temp-db
     (let ((decklet-review-order
-           '(((and (state :new) (tag "botany")) (limit 1))
-             ((and (state :new) (tag "medicine")) shuffle)
-             ((state :new) shuffle)))
+           '((:filter (and (state :new) (tag "botany")) :limit 1)
+             (:filter (and (state :new) (tag "medicine")) :order :shuffle)
+             (:filter (state :new) :order :shuffle)))
           (rose (decklet-queue-test--new "rose" "botany"))
           (_shared (decklet-queue-test--new "shared" "botany" "medicine"))
           (medical (decklet-queue-test--new "medical" "medicine"))
@@ -55,10 +55,14 @@ later group that would also match."
   "Filters combine states and tags with `and', `or' and `not'."
   (decklet-test--with-temp-db
     (let ((decklet-review-order
-           '(((and (state :learning :relearning) (tag "botany") (not (tag "paused")))
-              (sort :due :asc))
-             ((and (state :review) (or (tag "medicine") (tag "astronomy"))) shuffle)
-             ((and (state :new) (tag "botany")) shuffle)))
+           '((:filter (and (state :learning :relearning)
+                           (tag "botany")
+                           (not (tag "paused")))
+                      :order (:due :asc))
+             (:filter (and (state :review)
+                           (or (tag "medicine") (tag "astronomy")))
+                      :order :shuffle)
+             (:filter (and (state :new) (tag "botany")) :order :shuffle)))
           (expected nil))
       (dolist (state '(:learning :relearning :review))
         (let ((id (decklet-test--add-card-meta (symbol-name state) :state state
@@ -75,27 +79,33 @@ later group that would also match."
 
 (ert-deftest decklet-test-queue-review-order-validation ()
   "The review-order grammar accepts its documented forms and rejects the rest."
-  (dolist (order '((((state :learning :relearning) (sort :due :asc))
-                    ((state :review) shuffle (limit 120))
-                    ((state :new) (sort :added :desc) (limit 10) spread))
-                   ;; A zero limit pauses a group, and operations are optional.
-                   (((state :new) (limit 0)) ((state :review)))
+  (dolist (order '(((:filter (state :learning :relearning) :order (:due :asc))
+                    (:filter (state :review) :order :shuffle :limit 120)
+                    (:filter (state :new) :order (:added :desc) :limit 10 :spread t))
+                   ;; A zero limit pauses a group, and optional keys can be omitted.
+                   ((:filter (state :new) :limit 0)
+                    (:filter (state :review)))
                    ;; Filters nest, and any field sorts any group.
-                   (((and (state :new) (tag "a") (not (tag "b"))) shuffle)
-                    ((or (state :review) (tag "c")) (sort :stability :desc)))))
+                   ((:filter (and (state :new) (tag "a") (not (tag "b")))
+                             :order :shuffle)
+                    (:filter (or (state :review) (tag "c"))
+                             :order (:stability :desc)))))
     (decklet-queue--compile-order order))
   (dolist (order '(;; States are keywords.
-                   (((state new)))
-                   (((tag "bad tag")))
-                   (((and)))
-                   (((not (tag "a") (tag "b"))))
-                   (((state :new) (sort :due :sideways)))
-                   (((state :new) (limit -1)))
-                   ;; `spread' only places a group, so it comes last.
-                   (((state :new) spread shuffle))
-                   ;; A group without a filter form.
-                   ((new shuffle))
-                   ((:new . shuffle))))
+                   ((:filter (state new)))
+                   ((:filter (tag "bad tag")))
+                   ((:filter (and)))
+                   ((:filter (not (tag "a") (tag "b"))))
+                   ((:filter (state :new) :order (:due :sideways)))
+                   ((:filter (state :new) :limit -1))
+                   ((:filter (state :new) :spread yes))
+                   ;; Unknown, duplicate, or missing required keys.
+                   ((:filter (state :new) :bogus t))
+                   ((:filter (state :new) :limit 5 :limit 10))
+                   ((:order :shuffle))
+                   ;; Not a plist.
+                   (((state :new) :order :shuffle))
+                   ((:filter))))
     (should-error (decklet-queue--compile-order order))))
 
 ;;; Daily limits and counters
@@ -105,7 +115,8 @@ later group that would also match."
 Ratings from earlier days do not count, and a voided rating refunds
 its slot."
   (decklet-test--with-temp-db
-    (let ((decklet-review-order '(((state :new) (sort :added :asc) (limit 2)))))
+    (let ((decklet-review-order
+           '((:filter (state :new) :order (:added :asc) :limit 2))))
       (dolist (word '("new-a" "new-b" "new-c"))
         (decklet-test--add-card-meta word :last-review nil
                                      :timestamp "20250101T000000Z"))
@@ -125,7 +136,8 @@ its slot."
   "Ratings of one card count once against its group's limit.
 That holds when its state changes between ratings within the group."
   (decklet-test--with-temp-db
-    (let ((decklet-review-order '(((state :learning :relearning) (limit 2)))))
+    (let ((decklet-review-order
+           '((:filter (state :learning :relearning) :limit 2))))
       (dolist (word '("learn-a" "learn-b"))
         (decklet-test--add-card-meta word :state :learning))
       (dolist (state '("learning" "learning" "relearning"))
@@ -136,9 +148,9 @@ That holds when its state changes between ratings within the group."
   "Current tags regroup today's history, including after restarting the DB."
   (decklet-test--with-temp-db
     (let* ((decklet-review-order
-            '(((and (state :new) (tag "botany")) shuffle (limit 1))
-              ((and (state :new) (tag "medicine")) shuffle (limit 1))
-              ((state :new) shuffle (limit 5))))
+            '((:filter (and (state :new) (tag "botany")) :order :shuffle :limit 1)
+              (:filter (and (state :new) (tag "medicine")) :order :shuffle :limit 1)
+              (:filter (state :new) :order :shuffle :limit 5)))
            (rated (decklet-queue-test--new "rose" "botany"))
            (plant (decklet-queue-test--new "lily" "botany"))
            (medical (decklet-queue-test--new "itis" "medicine")))
@@ -177,9 +189,10 @@ A daily limit lowers the `-remaining' count and sets `:limited'."
         (should (= 1 (plist-get counts :new)))
         (should (= 1 (plist-get counts :new-remaining)))
         (should-not (plist-get counts :limited)))
-      (let* ((decklet-review-order '(((state :learning :relearning) (sort :due :asc))
-                                     ((state :review) shuffle)
-                                     ((state :new) shuffle (limit 0))))
+      (let* ((decklet-review-order
+              '((:filter (state :learning :relearning) :order (:due :asc))
+                (:filter (state :review) :order :shuffle)
+                (:filter (state :new) :order :shuffle :limit 0)))
              (counts (decklet-queue--counts)))
         (should (= 1 (plist-get counts :new)))
         (should (= 0 (plist-get counts :new-remaining)))
@@ -188,7 +201,7 @@ A daily limit lowers the `-remaining' count and sets `:limited'."
 (ert-deftest decklet-test-queue-counter-refresh-keeps-shuffle ()
   "Refreshing counters preserves a previously built randomized queue."
   (decklet-test--with-temp-db
-    (let ((decklet-review-order '(((state :new) shuffle (limit 2)))))
+    (let ((decklet-review-order '((:filter (state :new) :order :shuffle :limit 2))))
       (dotimes (i 8) (decklet-queue-test--new (format "word-%s" i)))
       (let ((ids (decklet-queue-due-card-ids)))
         (cl-letf (((symbol-function 'decklet-queue--shuffle)

@@ -158,7 +158,7 @@ predicted intervals must come from that state too."
 (ert-deftest decklet-test-review-rerate-removes-card-from-pending-queue ()
   "Re-rating a card during undo drops any copy waiting in the pending queue."
   (decklet-test--with-temp-db
-    (let ((decklet-review-order '(((state :new) (sort :added :asc))))
+    (let ((decklet-review-order '((:filter (state :new) :order (:added :asc))))
           (a (plist-get (decklet-add-card "a") :card-id))
           (b (plist-get (decklet-add-card "b") :card-id)))
       (decklet-test-review--in-session

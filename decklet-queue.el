@@ -108,54 +108,79 @@ value for FIELD counts as smallest."
               less
             (lambda (a b) (funcall less b a))))))
 
-(defun decklet-queue--compile-op (op)
-  "Compile review OP into a function of a group's cards and USED.
-USED is how many cards the group has handed out today."
-  (pcase op
-    ('shuffle
-     (lambda (items _used) (decklet-queue--shuffle items)))
-    (`(sort ,(and field (or :due :added :last-review :stability :difficulty))
-            ,(and direction (or :asc :desc)))
-     (lambda (items _used) (decklet-queue--sort items field direction)))
-    (`(limit ,(and n (pred natnump)))
-     (lambda (items used) (seq-take items (max 0 (- n used)))))
-    ('spread (error "`spread' must come last in a review group"))
-    (_ (error "Invalid review operation: %S" op))))
+(defun decklet-queue--compile-group (group)
+  "Compile review GROUP plist into a compiled group plist."
+  (unless (plistp group)
+    (error "Invalid review group: %S" group))
+  (let ((seen nil))
+    (cl-loop for (key _val) on group by #'cddr
+             do (unless (memq key '(:filter :order :limit :spread))
+                  (error "Unknown review group key: %S" key))
+             (when (memq key seen)
+               (error "Duplicate review group key: %S" key))
+             (push key seen)))
+  (unless (plist-member group :filter)
+    (error "Review group is missing :filter: %S" group))
+  (let* ((filter (plist-get group :filter))
+         (order (plist-get group :order))
+         (limit (plist-get group :limit))
+         (spread (plist-get group :spread))
+         (order-fn
+          (pcase order
+            ('nil #'identity)
+            (:shuffle #'decklet-queue--shuffle)
+            (`(,(and field (or :due :added :last-review :stability :difficulty))
+               ,(and dir (or :asc :desc)))
+             (lambda (items) (decklet-queue--sort items field dir)))
+            (_ (error "Invalid review :order: %S" order)))))
+    (unless (or (null limit) (natnump limit))
+      (error "Invalid review :limit: %S" limit))
+    (unless (booleanp spread)
+      (error "Invalid review :spread: %S" spread))
+    (list :match (decklet-queue--compile-filter filter)
+          :order order-fn
+          :limit limit
+          :spread spread)))
 
 (defun decklet-queue--compile-order (order)
-  "Compile review ORDER into a list of group plists, or signal an error.
-Each plist has :match, the compiled filter, :ops, the compiled
-operations, and :spread, non-nil when the group ends with `spread'."
+  "Compile review ORDER into a list of group plists, or signal an error."
   (unless (proper-list-p order)
     (error "Invalid review order: %S" order))
-  (mapcar (lambda (group)
-            (unless (and (consp group) (proper-list-p group))
-              (error "Invalid review group: %S" group))
-            (pcase-let* ((`(,filter . ,ops) group)
-                         (spread (eq (car (last ops)) 'spread)))
-              (list :match (decklet-queue--compile-filter filter)
-                    :ops (mapcar #'decklet-queue--compile-op
-                                 (if spread (butlast ops) ops))
-                    :spread spread)))
-          order))
+  (mapcar #'decklet-queue--compile-group order))
 
 (defcustom decklet-review-order
-  '(((state :learning :relearning) (sort :due :asc))
-    ((state :review) shuffle)
-    ((state :new) (sort :added :desc)))
+  '((:filter (state :learning :relearning) :order (:due :asc))
+    (:filter (state :review) :order :shuffle)
+    (:filter (state :new) :order (:added :desc)))
   "Rules for selecting and placing due cards.
-Each group is (FILTER OP...).  FILTER picks cards: (state STATE...)
-with STATE one of :new, :learning, :relearning and :review, (tag NAME),
-or an (and ...), (or ...) or (not ...) of filters.  A due card belongs
-to the first group whose filter matches it.
+Each entry is a plist with:
+  `:filter'  required filter selecting cards: (state STATE...) with
+             STATE in (:new :learning :relearning :review), (tag NAME),
+             or (and ...), (or ...), (not ...) of filters.  A due card
+             belongs to the first matching group.
+  `:order'   optional ordering: `:shuffle', or (FIELD DIRECTION) where
+             FIELD is :due, :added, :last-review, :stability or
+             :difficulty and DIRECTION is :asc or :desc.
+  `:limit'   optional daily cap N; keeps N cards minus those the group
+             handed out today (0 pauses the group).
+  `:spread'  when non-nil, interleave the group evenly into the queue
+             built so far; otherwise append.
 
-The operations then run left to right on the group's cards: shuffle,
-\=(sort FIELD :asc/:desc) and (limit N).  FIELD is :due, :added,
-:last-review, :stability or :difficulty.  (limit N) keeps N cards
-minus those the group handed out today; 0 pauses the group.  A final
-spread interleaves the cards into the queue built so far; otherwise
-they are appended.  See docs/customization.md for examples."
-  :type '(repeat sexp)
+See docs/customization.md for examples."
+  :type '(repeat
+          (plist :options
+                 ((:filter sexp)
+                  (:order (choice (const :tag "Default" nil)
+                                  (const :tag "Shuffle" :shuffle)
+                                  (list (choice (const :due)
+                                                (const :added)
+                                                (const :last-review)
+                                                (const :stability)
+                                                (const :difficulty))
+                                        (choice (const :asc)
+                                                (const :desc)))))
+                  (:limit (choice (const :tag "Unlimited" nil) natnum))
+                  (:spread boolean))))
   :set (lambda (symbol value)
          (decklet-queue--compile-order value)
          (set-default symbol value))
@@ -191,11 +216,13 @@ reuse the queue so counter refreshes do not reshuffle cards."
          (due-cards (decklet-db--due-items now))
          ;; ((:kind "rated" :card_id 7 :pre_effective_state "new" ...) ...)
          (ratings-today (decklet-review-log--ratings-since day-start))
-         ;; ((:match FILTER-FN :ops (OP-FN ...) :spread nil) ...)
+         ;; ((:match FILTER-FN :order ORDER-FN :limit N :spread BOOL) ...)
          (groups (decklet-queue--compile-order decklet-review-order))
          ;; #s(hash-table data (7 ("botany") 8 nil ...)), or nil if no rule checks tags
          (tags-by-card
-          (when (memq 'tag (flatten-tree (mapcar #'car decklet-review-order)))
+          (when (memq 'tag (flatten-tree
+                            (mapcar (lambda (g) (plist-get g :filter))
+                                    decklet-review-order)))
             (decklet-db--tag-map)))
          ;; One list of DUE-CARDS per group, in group order.
          (due-by-group
@@ -217,17 +244,18 @@ reuse the queue so counter refreshes do not reshuffle cards."
          (inputs (list day-start (copy-tree decklet-review-order)
                        due-by-group used-by-group)))
     (unless (equal inputs (car decklet-queue--cache))
-      ;; Each group runs its operations on its due cards, then appends
-      ;; them to the queue or, with spread, interleaves them into it.
+      ;; Order, cap, then append or interleave each group into the queue.
       (let ((queue nil)
             (limited nil))
         (cl-loop
          for group in groups
          for cards in due-by-group
          for used in used-by-group
-         do (let ((picked cards))
-              (dolist (op (plist-get group :ops))
-                (setq picked (funcall op picked used)))
+         do (let* ((ordered (funcall (plist-get group :order) cards))
+                   (limit (plist-get group :limit))
+                   (picked (if limit
+                               (seq-take ordered (max 0 (- limit used)))
+                             ordered)))
               (when (< (length picked) (length cards))
                 (setq limited t))
               (setq queue (if (plist-get group :spread)

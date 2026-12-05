@@ -12,30 +12,33 @@ common setup.
 ## Review Order
 
 `decklet-review-order` controls which due cards appear and in what order. Each
-entry is a group `(FILTER OP...)`. `FILTER` selects cards, and the operations
-run on them from left to right.
+entry is a plist with `:filter` and optional `:order`, `:limit`, and `:spread`
+keys.
 
 ```emacs-lisp
 ;; By default, learning cards come first, then reviews, then newest words.
 (setopt decklet-review-order
-        '(((state :learning :relearning) (sort :due :asc))
-          ((state :review) shuffle)
-          ((state :new) (sort :added :desc))))
+        '((:filter (state :learning :relearning) :order (:due :asc))
+          (:filter (state :review) :order :shuffle)
+          (:filter (state :new) :order (:added :desc))))
 
 ;; Cap daily load at 120 reviews and 10 new cards.
 (setopt decklet-review-order
-        '(((state :learning :relearning) (sort :due :asc))
-          ((state :review) shuffle (limit 120))
-          ((state :new) (sort :added :desc) (limit 10) spread)))
+        '((:filter (state :learning :relearning) :order (:due :asc))
+          (:filter (state :review) :order :shuffle :limit 120)
+          (:filter (state :new) :order (:added :desc) :limit 10 :spread t)))
 
 ;; Cap new words per topic after a bulk import.
 (setopt decklet-review-order
-        '(((state :learning :relearning) (sort :due :asc))
-          ((state :review) shuffle)
-          ((and (state :new) (tag "botany")) shuffle (limit 2) spread)
-          ((and (state :new) (tag "medicine")) shuffle (limit 1) spread)
-          ((and (state :new) (tag "astronomy")) shuffle (limit 1) spread)
-          ((state :new) (sort :added :desc) (limit 10) spread)))
+        '((:filter (state :learning :relearning) :order (:due :asc))
+          (:filter (state :review) :order :shuffle)
+          (:filter (and (state :new) (tag "botany"))
+           :order :shuffle :limit 2 :spread t)
+          (:filter (and (state :new) (tag "medicine"))
+           :order :shuffle :limit 1 :spread t)
+          (:filter (and (state :new) (tag "astronomy"))
+           :order :shuffle :limit 1 :spread t)
+          (:filter (state :new) :order (:added :desc) :limit 10 :spread t)))
 ```
 
 Each due card goes to the first matching group and stays there even after that
@@ -53,22 +56,22 @@ Filters can nest:
 (not (tag "paused"))                    ; negated
 ```
 
-Operations:
+Group options:
 
-- `shuffle` randomizes the order.
-- `(sort FIELD DIRECTION)` sorts by `:due`, `:added`, `:last-review`,
-  `:stability`, or `:difficulty` (`:asc` or `:desc`). Missing values come
+- `:order` orders the group's cards, either `:shuffle` or `(FIELD DIRECTION)`
+  where `FIELD` is `:due`, `:added`, `:last-review`, `:stability`, or
+  `:difficulty` and `DIRECTION` is `:asc` or `:desc`. Missing values come
   first in ascending order.
-- `(limit N)` keeps at most `N` cards minus the cards this group already
-  handed out today.
-- `spread` (must be last) weaves the group's cards evenly into the earlier
-  groups. Without `spread`, they appear after.
+- `:limit N` keeps at most `N` cards minus the cards this group already handed
+  out today.
+- `:spread t` weaves the group's cards evenly into the earlier groups. Without
+  `:spread t`, they appear after.
 
-`setopt` validates the whole order and reports the first invalid form.
+`setopt` validates the whole order and reports the first invalid group.
 
 ### Daily Limits
 
-`(limit N)` caps a group at `N` cards per review day. Rating the same card
+`:limit N` caps a group at `N` cards per review day. Rating the same card
 again does not use another slot, skipping a card does not count, restarting
 Emacs keeps the count, and unused allowance does not carry over. Setting `N`
 to `0` pauses the group.

@@ -312,21 +312,21 @@ in the [customization guide](docs/customization.md).
 ### Review Order
 
 `decklet-review-order` controls which due cards appear and in what order. Each
-entry is a group `(FILTER OP...)`. `FILTER` selects cards, and the operations
-run on them from left to right.
+entry is a plist with `:filter` and optional `:order`, `:limit`, and `:spread`
+keys.
 
 ```emacs-lisp
 ;; The default offers learning cards first, then reviews, then the newest words.
 (setopt decklet-review-order
-        '(((state :learning :relearning) (sort :due :asc))
-          ((state :review) shuffle)
-          ((state :new) (sort :added :desc))))
+        '((:filter (state :learning :relearning) :order (:due :asc))
+          (:filter (state :review) :order :shuffle)
+          (:filter (state :new) :order (:added :desc))))
 
 ;; For steady intake, allow at most 120 reviews and 10 new cards a day.
 (setopt decklet-review-order
-        '(((state :learning :relearning) (sort :due :asc))
-          ((state :review) shuffle (limit 120))
-          ((state :new) (sort :added :desc) (limit 10) spread)))
+        '((:filter (state :learning :relearning) :order (:due :asc))
+          (:filter (state :review) :order :shuffle :limit 120)
+          (:filter (state :new) :order (:added :desc) :limit 10 :spread t)))
 ```
 
 Groups can also filter by tag, cap new cards per topic, and mix cards into the
