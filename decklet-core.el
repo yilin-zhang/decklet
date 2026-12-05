@@ -75,7 +75,7 @@ Names are case-sensitive, nonempty, and contain no whitespace or colon."
 
 (defun decklet--normalize-word (word)
   "Normalize WORD and signal an error if empty."
-  (let* ((trimmed (string-trim (or word "")))
+  (let* ((trimmed (string-trim word))
          (single-line (replace-regexp-in-string "[\r\n]+" " " trimmed)))
     (if (string-empty-p single-line)
         (user-error "Word cannot be empty")

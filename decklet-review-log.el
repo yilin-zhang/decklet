@@ -147,7 +147,7 @@ Runs when the DB disconnects, and after anything rewrites the log."
   (condition-case nil
       (let ((record (json-parse-string line :object-type 'plist :null-object nil
                                        :array-type 'list)))
-        (when (and (listp record) (stringp (plist-get record :t)))
+        (when (stringp (plist-get record :t))
           record))
     (error nil)))
 
@@ -175,9 +175,8 @@ superset of the lines after SINCE."
       (setq done
             (or (zerop start)
                 (when-let* ((first (car lines))
-                            (record (decklet-review-log--parse-line first))
-                            (stamp (plist-get record :t)))
-                  (string< stamp since)))))
+                            (record (decklet-review-log--parse-line first)))
+                  (string< (plist-get record :t) since)))))
     lines))
 
 (defun decklet-review-log--collect (lines since records)
@@ -186,8 +185,7 @@ A void line drops the record it retires.  The log is append-only, so
 that record is already in RECORDS, or older than SINCE."
   (dolist (line lines)
     (when-let* ((record (decklet-review-log--parse-line line))
-                (stamp (plist-get record :t))
-                ((not (string< stamp since))))
+                ((not (string< (plist-get record :t) since))))
       (let ((kind (plist-get record :kind)))
         (cond
          ((equal kind "rated")

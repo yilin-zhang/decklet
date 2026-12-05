@@ -199,7 +199,7 @@ Without a live window, BODY just runs."
                              (when-let* ((posn (posn-at-point)))
                                (cdr (posn-col-row posn)))))))
        (prog1 (progn ,@body)
-         (when (and ,win-sym ,row-sym (window-live-p ,win-sym))
+         (when (and ,row-sym (window-live-p ,win-sym))
            (with-selected-window ,win-sym
              (recenter ,row-sym)))))))
 
@@ -312,7 +312,7 @@ Signal a `user-error' if point is not on a card row."
 (defun decklet-edit--ensure-not-current (card-ids)
   "Signal an error if CARD-IDS include the current review card."
   (let ((current decklet-current-card-id))
-    (when (and current (memql current card-ids))
+    (when (memql current card-ids)
       (user-error "Current review word \"%s\" can only be modified in review mode"
                   (decklet-get-card-word current)))))
 
@@ -570,7 +570,7 @@ Under the `archived' filter, the card is unarchived first."
                                     grade-options " ")
                          ": "))
          (grade (- (read-char-choice prompt '(?1 ?2 ?3 ?4)) ?0))
-         (label (alist-get grade grade-options "" nil #'=)))
+         (label (alist-get grade grade-options)))
     (decklet-edit--execute-mutation
      (lambda (id)
        (when unarchive-p (decklet-unarchive-card id))
@@ -597,7 +597,7 @@ Under the `archived' filter, the card is unarchived first."
               (decklet-edit-refresh))
             (switch-to-buffer buffer)
             (setq started t))
-        (when (and (not started) (buffer-live-p buffer))
+        (unless started
           (kill-buffer buffer))))))
 
 (defun decklet-edit--on-kill-buffer ()

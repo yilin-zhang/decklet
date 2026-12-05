@@ -103,7 +103,7 @@ Entries take the same forms as in `decklet-review-fixed-components'."
 
 (defcustom decklet-review-daily-goal-progress-steps 50
   "Number of steps used in the daily goal progress bar."
-  :type 'integer
+  :type 'natnum
   :group 'decklet-review)
 
 (defcustom decklet-review-fill-column 50
@@ -506,7 +506,7 @@ The due and new figures count what is left to hand out today."
       (if (>= n-reviewed decklet-review-daily-goal)
           (propertize "DAILY GOAL REACHED" 'face 'decklet-review-state-goal-face)
         (let* ((goal-progress (/ (float n-reviewed) decklet-review-daily-goal))
-               (steps (max 0 decklet-review-daily-goal-progress-steps))
+               (steps decklet-review-daily-goal-progress-steps)
                (n-clicks-completed (round (* goal-progress steps)))
                (percentage (format "%.2f%%" (* 100 goal-progress)))
                (progress-bar (concat
@@ -882,7 +882,7 @@ The original rating stays in the DB until the card is re-rated."
                 (decklet-review--refresh-counter)
                 (decklet-review--advance)
                 (setq started t))
-            (when (and (not started) (buffer-live-p buffer))
+            (unless started
               (kill-buffer buffer))))))))
 
 ;; Backup (see `decklet-backup-automatic')

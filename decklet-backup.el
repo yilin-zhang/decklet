@@ -103,14 +103,13 @@ are snapshots of the same state."
                                     (file-name-base db-file) "sqlite")
                                    name)
                      (match-string 1 name)))
-         (candidate (and token
-                         (expand-file-name
-                          (decklet-backup--backup-name
-                           (file-name-base log-file)
-                           (file-name-extension log-file)
-                           token)
-                          (decklet-backup--directory)))))
-    (and candidate (file-exists-p candidate) candidate)))
+         (candidate (expand-file-name
+                     (decklet-backup--backup-name
+                      (file-name-base log-file)
+                      (file-name-extension log-file)
+                      token)
+                     (decklet-backup--directory))))
+    (and (file-exists-p candidate) candidate)))
 
 (defun decklet-backup--prune-pairs ()
   "Prune old database backups and their matching review-log backups."
