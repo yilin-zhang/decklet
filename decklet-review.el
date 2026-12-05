@@ -685,13 +685,6 @@ They were rated from the state the re-rate just replaced."
       (message "Discarded %d later review%s of this card"
                dropped (if (= dropped 1) "" "s")))))
 
-(defun decklet-review--require-current-card-id (action)
-  "Return the current card id, or signal a `user-error' naming ACTION.
-ACTION is a verb phrase, as in \"No word to ACTION\"."
-  (unless decklet-current-card-id
-    (user-error "No word to %s" action))
-  decklet-current-card-id)
-
 (defun decklet-review--present-card (card-id)
   "Set CARD-ID as the current card and render the review buffer."
   (setq decklet-current-card-id card-id)
@@ -763,8 +756,6 @@ wait for the next learning card."
 When in undo state, confirm the current undone card and advance.
 When current list is empty, re-check for due cards and continue if any exist."
   (interactive nil decklet-review-mode)
-  (unless (decklet-review--buffer)
-    (user-error "No active review session"))
   (if (decklet-review--undo-in-progress-p)
       ;; Confirm the undone card by moving its entry back to the past side.
       (push (pop decklet-review--trail-future) decklet-review--trail-past)
@@ -798,7 +789,7 @@ This runs for `decklet-review-quit' and for a plain `kill-buffer' alike."
 (defun decklet-review--handle-grade (grade)
   "Handle a GRADE input and move on to the next card."
   (let* ((decklet-review--grading t)
-         (card-id (decklet-review--require-current-card-id "rate"))
+         (card-id decklet-current-card-id)
          (row (decklet-db--require-card-row card-id))
          (word (plist-get row :word))
          (goal-was-reached (decklet-review--daily-goal-reached-p)))
@@ -884,24 +875,22 @@ The original rating stays in the DB until the card is re-rated."
 (defun decklet-review-set-word ()
   "Prompt to rename the current word."
   (interactive nil decklet-review-mode)
-  (let ((card-id (decklet-review--require-current-card-id "edit")))
-    (message "Updated \"%s\"" (decklet-prompt-set-word card-id))))
+  (message "Updated \"%s\"" (decklet-prompt-set-word decklet-current-card-id)))
 
 (defun decklet-review-set-tags ()
   "Edit the current review card's tags."
   (interactive nil decklet-review-mode)
-  (decklet-prompt-set-tags (decklet-review--require-current-card-id "tag")))
+  (decklet-prompt-set-tags decklet-current-card-id))
 
 (defun decklet-review-set-hint ()
   "Prompt to update the current card's hint."
   (interactive nil decklet-review-mode)
-  (let ((card-id (decklet-review--require-current-card-id "edit")))
-    (message "Updated \"%s\"" (decklet-prompt-set-hint card-id))))
+  (message "Updated \"%s\"" (decklet-prompt-set-hint decklet-current-card-id)))
 
 (defun decklet-review-delete-card ()
   "Delete the current card from the deck."
   (interactive nil decklet-review-mode)
-  (let* ((card-id (decklet-review--require-current-card-id "delete"))
+  (let* ((card-id decklet-current-card-id)
          (word (decklet-get-card-word card-id)))
     (when (yes-or-no-p (format "Are you sure you want to delete \"%s\" from the deck? " word))
       (decklet-delete-card card-id)
@@ -910,9 +899,7 @@ The original rating stays in the DB until the card is re-rated."
 (defun decklet-review-show-card-back ()
   "Show the card back for the current word in a read-only popup."
   (interactive nil decklet-review-mode)
-  (let* ((card-id (decklet-review--require-current-card-id "show card back for"))
-         (word (decklet-get-card-word card-id)))
-    (decklet-show-card-back word)))
+  (decklet-show-card-back (decklet-get-card-word decklet-current-card-id)))
 
 ;; Review mode setup
 

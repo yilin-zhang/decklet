@@ -28,24 +28,22 @@
 (defun decklet-save-card-back ()
   "Save the card back content to db and return non-nil."
   (interactive nil decklet-card-back-mode)
-  (let ((card-id decklet-card-back--card-id))
-    (unless card-id
-      (user-error "No card associated with this buffer"))
-    (let ((content (save-restriction
-                     (widen)
-                     (buffer-substring-no-properties (point-min) (point-max)))))
-      (decklet-with-db
-        (decklet-set-card-back card-id content)
-        (set-buffer-modified-p nil)
-        ;; Non-file buffers have a constant 0 modtime, so invalidate prior
-        ;; `(t . TIME)' undo markers or undoing past save clears modified-p.
-        (when (consp buffer-undo-list)
-          (dolist (entry buffer-undo-list)
-            (when (eq (car-safe entry) t)
-              (setcdr entry -1))))
-        (message "Wrote card back of word \"%s\""
-                 (decklet-get-card-word card-id))
-        t))))
+  (let ((card-id decklet-card-back--card-id)
+        (content (save-restriction
+                   (widen)
+                   (buffer-substring-no-properties (point-min) (point-max)))))
+    (decklet-with-db
+      (decklet-set-card-back card-id content)
+      (set-buffer-modified-p nil)
+      ;; Non-file buffers have a constant 0 modtime, so invalidate prior
+      ;; `(t . TIME)' undo markers or undoing past save clears modified-p.
+      (when (consp buffer-undo-list)
+        (dolist (entry buffer-undo-list)
+          (when (eq (car-safe entry) t)
+            (setcdr entry -1))))
+      (message "Wrote card back of word \"%s\""
+               (decklet-get-card-word card-id))
+      t)))
 (put 'decklet-save-card-back 'permanent-local-hook t)
 
 (defun decklet-card-back--kill-buffer-query ()

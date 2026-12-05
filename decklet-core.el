@@ -67,11 +67,9 @@
 (defun decklet-normalize-tags (tags)
   "Validate TAGS and return a sorted list of unique tag strings.
 Names are case-sensitive, nonempty, and contain no whitespace or colon."
-  (unless (proper-list-p tags)
-    (user-error "Tags must be a list of strings"))
   (dolist (tag tags)
-    (unless (and (stringp tag) (not (string-empty-p tag))
-                 (not (string-match-p "[[:space:]:]" tag)))
+    (when (or (string-empty-p tag)
+              (string-match-p "[[:space:]:]" tag))
       (user-error "Invalid tag: %S" tag)))
   (sort (delete-dups (copy-sequence tags)) #'string<))
 
@@ -175,8 +173,6 @@ since the core operation has already committed."
   "Return CARD-ID's file with EXTENSION under DIRECTORY.
 The file need not exist.  This is the shared naming scheme for
 per-card files kept by extensions."
-  (unless (integerp card-id)
-    (error "Invalid card id: %S" card-id))
   (expand-file-name (format "%d.%s" card-id extension) directory))
 
 ;; Utility functions used across modules

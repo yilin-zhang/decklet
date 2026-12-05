@@ -47,7 +47,7 @@ When PROVIDER is nil, use `decklet-lookup-default-provider'."
   (interactive (list nil nil))
   (decklet-lookup--ensure-providers)
   (let ((provider (or provider decklet-lookup-default-provider)))
-    (when (or (null provider) (string-empty-p provider))
+    (unless provider
       (user-error "No default lookup provider; set `decklet-lookup-default-provider' or use `decklet-lookup-with-provider'"))
     (let ((url-template (cdr (assoc provider decklet-lookup-providers))))
       (unless url-template
@@ -61,26 +61,24 @@ When PROVIDER is nil, use `decklet-lookup-default-provider'."
 When WORD or PROVIDER is nil, prompt for them."
   (interactive (list nil nil))
   (decklet-lookup--ensure-providers)
-  (let ((word (or word (decklet-prompt-word "Lookup word: ")))
-        (provider (or provider
-                      (completing-read "Lookup provider: "
-                                       (mapcar #'car decklet-lookup-providers)
-                                       nil t))))
-    (when (string-empty-p provider)
-      (user-error "No lookup provider selected"))
+  (let* ((word (or word (decklet-prompt-word "Lookup word: ")))
+         (default (or decklet-lookup-default-provider
+                      (caar decklet-lookup-providers)))
+         (provider (or provider
+                       (completing-read "Lookup provider: "
+                                        (mapcar #'car decklet-lookup-providers)
+                                        nil t nil nil default))))
     (decklet-lookup word provider)))
 
 (defun decklet-switch-default-provider ()
   "Prompt and set `decklet-lookup-default-provider'."
   (interactive)
   (decklet-lookup--ensure-providers)
-  (let ((provider (completing-read "Default lookup provider: "
-                                   (mapcar #'car decklet-lookup-providers)
-                                   nil t
-                                   nil nil
-                                   decklet-lookup-default-provider)))
-    (when (string-empty-p provider)
-      (user-error "No lookup provider selected"))
+  (let* ((default (or decklet-lookup-default-provider
+                      (caar decklet-lookup-providers)))
+         (provider (completing-read "Default lookup provider: "
+                                    (mapcar #'car decklet-lookup-providers)
+                                    nil t nil nil default)))
     (setq decklet-lookup-default-provider provider)
     (message "Default lookup provider set to `%s'." provider)))
 

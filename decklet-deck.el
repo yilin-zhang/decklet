@@ -36,8 +36,7 @@
 
 (defun decklet-require-card (card-id)
   "Return card data for CARD-ID as a plist, or signal a `user-error'."
-  (or (decklet-get-card card-id)
-      (user-error "No card found for id %s" card-id)))
+  (decklet-db--row->card (decklet-db--require-card-row card-id)))
 
 (defun decklet-get-card-hint (card-id)
   "Return the hint string for CARD-ID, or nil when absent."
