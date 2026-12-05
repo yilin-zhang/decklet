@@ -661,7 +661,7 @@ wait for the next learning card."
        (wait (format "Nothing due right now; %s" wait))
        (t "No words to review")))))
 
-(defun decklet-review--queue-context ()
+(defun decklet-review--current-queue-context ()
   "Return the current learning day and a copy of the review rules."
   (list (decklet-day-start-time) (copy-tree decklet-review-order)))
 
@@ -687,10 +687,11 @@ wait for the next learning card."
 
 (defun decklet-review--advance ()
   "Show the next card from the trail or the due queue, or quit."
-  (unless (equal decklet-review--queue-context (decklet-review--queue-context))
-    (when decklet-review--queue-context
-      (setq decklet-review--due-card-ids nil))
-    (setq decklet-review--queue-context (decklet-review--queue-context)))
+  (let ((context (decklet-review--current-queue-context)))
+    (unless (equal decklet-review--queue-context context)
+      (when decklet-review--queue-context
+        (setq decklet-review--due-card-ids nil))
+      (setq decklet-review--queue-context context)))
   (if (decklet-review--undo-in-progress-p)
       (decklet-review--present-trail-entry)
     (let ((queue-fn decklet-review--queue-function))
@@ -859,7 +860,8 @@ The original rating stays in the DB until the card is re-rated."
             (message "%s" (decklet-review--nothing-due-message queue-fn))
           (decklet-review--reset-session)
           (setq decklet-review--due-card-ids due
-                decklet-review--queue-context (decklet-review--queue-context))
+                decklet-review--queue-context
+                (decklet-review--current-queue-context))
           (let ((buffer (get-buffer-create decklet-review-buffer-name))
                 (started nil))
             (unwind-protect
