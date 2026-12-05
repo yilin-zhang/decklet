@@ -141,18 +141,16 @@ Names are separated by whitespace; an empty response clears the list."
 ;; Public API: card mutations.  Each fires a lifecycle event; rating
 ;; and renaming also write to the review log.
 
-(defun decklet-rate-card (card-id grade &optional prior-grade)
-  "Update CARD-ID with review GRADE (1-4).
-PRIOR-GRADE, when non-nil, is the rating being replaced."
+(defun decklet-rate-card (card-id grade &optional prior-grade base-meta prior-log-id)
+  "Update CARD-ID with review GRADE (1-4) and return the new log record id.
+PRIOR-GRADE, when non-nil, is the rating being replaced.
+BASE-META, when non-nil, overrides the card's current meta as the FSRS
+base state.  PRIOR-LOG-ID, when non-nil, is voided after the new rating
+is committed to the database."
   (let* ((row (decklet-db--require-card-row card-id))
          (word (plist-get row :word))
-         (old-meta (decklet-db--row->card-meta row)))
-    (decklet--rate-card-state card-id word old-meta grade prior-grade)))
-
-(defun decklet--rate-card-state (card-id word old-meta grade &optional prior-grade)
-  "Update CARD-ID using WORD and OLD-META with review GRADE (1-4).
-PRIOR-GRADE, when non-nil, is the rating being replaced."
-  (let* ((new-meta (decklet--update-meta-with-grade old-meta grade))
+         (old-meta (or base-meta (decklet-db--row->card-meta row)))
+         (new-meta (decklet--update-meta-with-grade old-meta grade))
          (log-id (decklet-review-log-append-rated
                   word card-id grade old-meta new-meta)))
     ;; Only a failed DB write voids the log record.  Once the write has
@@ -160,9 +158,10 @@ PRIOR-GRADE, when non-nil, is the rating being replaced."
     (condition-case err
         (decklet-db--update-card-meta card-id new-meta)
       (error
-       ;; The rating never reached the DB, so void its log record.
        (decklet-review-log-append-void log-id)
        (signal (car err) (cdr err))))
+    (when prior-log-id
+      (decklet-review-log-append-void prior-log-id))
     (decklet-fire-one-card-event 'decklet-cards-rated-functions
                                  :card-id card-id
                                  :old-meta old-meta

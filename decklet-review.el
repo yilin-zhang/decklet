@@ -754,28 +754,22 @@ This runs for `decklet-review-quit' and for a plain `kill-buffer' alike."
   "Handle a GRADE input and move on to the next card."
   (let* ((decklet-review--grading t)
          (card-id decklet-current-card-id)
-         (row (decklet-db--require-card-row card-id))
-         (word (plist-get row :word))
+         (card (decklet-require-card card-id))
+         (word (plist-get card :word))
          (goal-was-reached (decklet-review--daily-goal-reached-p)))
     (if (decklet-review--undo-in-progress-p)
-        ;; Re-rate from the original base state, then retire the old log
-        ;; record only after its replacement and the DB update succeed.
         (let* ((entry (decklet-review--trail-current-entry))
-               (pre-meta (plist-get entry :pre-meta))
-               (prior-grade (plist-get entry :grade))
-               (prior-log-id (plist-get entry :log-id)))
-          (let ((new-log-id (decklet--rate-card-state
-                             card-id word pre-meta grade prior-grade)))
-            (plist-put entry :log-id new-log-id))
-          ;; If the void fails, the log writer reports it.
-          (when prior-log-id
-            (decklet-review-log-append-void prior-log-id))
+               (new-log-id (decklet-rate-card
+                            card-id grade
+                            (plist-get entry :grade)
+                            (plist-get entry :pre-meta)
+                            (plist-get entry :log-id))))
+          (setf (plist-get entry :log-id) new-log-id
+                (plist-get entry :grade) grade)
           (decklet-review--trail-drop-later-entries card-id)
-          (plist-put entry :grade grade)
           (push (pop decklet-review--trail-future) decklet-review--trail-past))
-      (let* ((old-meta (decklet-db--row->card-meta row))
-             (pre-meta (copy-decklet-card-meta old-meta))
-             (new-log-id (decklet--rate-card-state card-id word old-meta grade)))
+      (let* ((pre-meta (copy-decklet-card-meta (plist-get card :meta)))
+             (new-log-id (decklet-rate-card card-id grade)))
         (push (list :card-id card-id :grade grade :pre-meta pre-meta
                     :log-id new-log-id)
               decklet-review--trail-past)))
