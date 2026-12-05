@@ -173,10 +173,12 @@ PRIOR-GRADE, when non-nil, is the rating being replaced."
 
 (defun decklet-set-card-word (card-id new-word)
   "Rename CARD-ID to NEW-WORD and return the normalized new value."
-  (let ((old-word (decklet-get-card-word card-id))
+  (let ((old-word (plist-get (decklet-db--require-card-row card-id) :word))
         (normalized (decklet--normalize-word new-word)))
-    (decklet-db--update-word card-id normalized)
     (unless (string-equal old-word normalized)
+      (when (decklet-get-card-id-by-word normalized)
+        (user-error "Word \"%s\" already exists in the deck" normalized))
+      (decklet-db--update-word card-id normalized)
       (decklet-review-log-append-rename card-id old-word normalized)
       (decklet-fire-one-card-event 'decklet-cards-renamed-functions
                                    :card-id card-id
@@ -184,27 +186,26 @@ PRIOR-GRADE, when non-nil, is the rating being replaced."
                                    :new-word normalized))
     normalized))
 
+(defun decklet--set-card-text-field (card-id field key value)
+  "Update CARD-ID's text FIELD (row KEY) to VALUE.
+Return non-nil when the stored value changed."
+  (let* ((row (decklet-db--require-card-row card-id))
+         (normalized (decklet--normalize-optional-text value)))
+    (unless (equal (plist-get row key) normalized)
+      (decklet-db--update-card-text-field card-id field normalized)
+      (decklet-fire-one-card-event 'decklet-cards-field-updated-functions
+                                   :card-id card-id :field field)
+      t)))
+
 (defun decklet-set-card-hint (card-id hint)
   "Update CARD-ID's card hint to HINT.
 Return non-nil when the stored value changed."
-  (let* ((row (decklet-db--require-card-row card-id))
-         (normalized (decklet--normalize-optional-text hint)))
-    (unless (equal (plist-get row :hint) normalized)
-      (decklet-db--update-card-text-field card-id 'hint normalized)
-      (decklet-fire-one-card-event 'decklet-cards-field-updated-functions
-                                   :card-id card-id :field 'hint)
-      t)))
+  (decklet--set-card-text-field card-id 'hint :hint hint))
 
 (defun decklet-set-card-back (card-id content)
   "Update CARD-ID's card back to CONTENT.
 Return non-nil when the stored value changed."
-  (let* ((row (decklet-db--require-card-row card-id))
-         (normalized (decklet--normalize-optional-text content)))
-    (unless (equal (plist-get row :back) normalized)
-      (decklet-db--update-card-text-field card-id 'back normalized)
-      (decklet-fire-one-card-event 'decklet-cards-field-updated-functions
-                                   :card-id card-id :field 'back)
-      t)))
+  (decklet--set-card-text-field card-id 'back :back content))
 
 (defun decklet-delete-card (card-id)
   "Delete CARD-ID from the deck."

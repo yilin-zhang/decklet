@@ -380,26 +380,6 @@ Signal a `user-error' if point is not on a card row."
       (overlay-put ind-ov 'display
                    (propertize "*" 'face 'decklet-edit-mark-indicator-face)))))
 
-(defun decklet-edit--mark-region (beg end)
-  "Mark all cards between BEG and END lines in the current edit table."
-  (let* ((start (min beg end))
-         (finish (max beg end))
-         ;; If region end is exactly at BOL of the next line, exclude it.
-         (finish (if (and (> finish start)
-                          (save-excursion
-                            (goto-char finish)
-                            (bolp)))
-                     (1- finish)
-                   finish)))
-    (save-excursion
-      (goto-char start)
-      (beginning-of-line)
-      (while (and (not (eobp)) (<= (line-beginning-position) finish))
-        (when-let* ((card-id (tabulated-list-get-id)))
-          (puthash card-id t decklet-edit--marked)
-          (decklet-edit--add-mark-overlay))
-        (forward-line 1)))))
-
 (defun decklet-edit--unmark-all ()
   "Clear all mark in the edit view."
   (clrhash decklet-edit--marked)
@@ -427,12 +407,20 @@ selection.  Otherwise, mark the card at point and move to the next line."
   (if (use-region-p)
       (let* ((beg (region-beginning))
              (end (region-end))
-             (finish (max beg end))
-             (at-bol (and (> finish (min beg end))
-                          (save-excursion (goto-char finish) (bolp)))))
-        (decklet-edit--mark-region beg end)
+             ;; If region end sits at BOL of the next line, exclude that line.
+             (at-bol (and (> end beg)
+                          (save-excursion (goto-char end) (bolp))))
+             (last-pos (if at-bol (1- end) end)))
+        (save-excursion
+          (goto-char beg)
+          (beginning-of-line)
+          (while (and (not (eobp)) (<= (line-beginning-position) last-pos))
+            (when-let* ((card-id (tabulated-list-get-id)))
+              (puthash card-id t decklet-edit--marked)
+              (decklet-edit--add-mark-overlay))
+            (forward-line 1)))
         (deactivate-mark)
-        (goto-char finish)
+        (goto-char end)
         (beginning-of-line)
         (unless at-bol
           (forward-line 1)))

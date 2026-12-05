@@ -586,21 +586,11 @@ returned something."
   (when (plist-get decklet-review--render-card :back)
     (propertize decklet-review-card-back-indicator 'face 'decklet-review-card-back-indicator-face)))
 
-(defun decklet-review--hide-cursor ()
-  "Hide the cursor and hl-line in the review buffer window."
-  (setq-local cursor-type nil)
-  (when (boundp 'hl-line-mode)
-    (hl-line-mode -1))
-  (when (boundp 'global-hl-line-mode)
-    (setq-local global-hl-line-mode nil)))
-
 (defun decklet-review--render-buffer (&optional keep-position)
   "Render the review buffer.
 When KEEP-POSITION is non-nil, preserve the window scroll and point."
   (when-let* ((buffer (decklet-review--buffer)))
     (with-current-buffer buffer
-      (when decklet-review-hide-cursor
-        (decklet-review--hide-cursor))
       (let* ((card (decklet-get-card decklet-current-card-id))
              ;; An undone card is re-rated from its state before the rating,
              ;; while the DB already holds the rated state.  Render from the
@@ -645,18 +635,19 @@ When KEEP-POSITION is non-nil, preserve the window scroll and point."
 (defun decklet-review--trail-drop-later-entries (card-id)
   "Void and drop CARD-ID's entries after the one being revisited.
 They were rated from the state the re-rate just replaced."
-  (let ((dropped 0))
+  (let* ((later (cdr decklet-review--trail-future))
+         (dropped (seq-filter (lambda (entry)
+                                (eql (plist-get entry :card-id) card-id))
+                              later)))
+    (dolist (entry dropped)
+      (when-let* ((log-id (plist-get entry :log-id)))
+        (decklet-review-log-append-void log-id)))
     (setcdr decklet-review--trail-future
-            (seq-remove (lambda (entry)
-                          (when (eql (plist-get entry :card-id) card-id)
-                            (when-let* ((log-id (plist-get entry :log-id)))
-                              (decklet-review-log-append-void log-id))
-                            (cl-incf dropped)
-                            t))
-                        (cdr decklet-review--trail-future)))
-    (when (> dropped 0)
-      (message "Discarded %d later review%s of this card"
-               dropped (if (= dropped 1) "" "s")))))
+            (seq-remove (lambda (entry) (memq entry dropped)) later))
+    (when dropped
+      (let ((count (length dropped)))
+        (message "Discarded %d later review%s of this card"
+                 count (if (= count 1) "" "s"))))))
 
 (defun decklet-review--present-card (card-id)
   "Set CARD-ID as the current card and render the review buffer."
@@ -1002,6 +993,12 @@ pruning individual IDs."
   (decklet-db--acquire-session-buffer)
   (setq decklet-review--queue-function decklet-review-queue-function)
   (buffer-disable-undo)
+  (when decklet-review-hide-cursor
+    (setq-local cursor-type nil)
+    (when (boundp 'hl-line-mode)
+      (hl-line-mode -1))
+    (when (boundp 'global-hl-line-mode)
+      (setq-local global-hl-line-mode nil)))
   (add-hook 'window-size-change-functions #'decklet-review--on-window-resize nil t)
   (add-hook 'text-scale-mode-hook #'decklet-review--on-window-resize nil t)
   (add-hook 'kill-buffer-hook #'decklet-review--on-kill-buffer nil t))

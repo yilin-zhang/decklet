@@ -293,14 +293,10 @@ across Emacs sessions; see `decklet--mint-monotonic-id'."
             "SELECT COALESCE(MAX(card_id), 0) FROM cards;")))))
 
 (defun decklet-db--update-word (card-id new-word)
-  "Rename CARD-ID to NEW-WORD, already normalized by the caller."
-  (let ((old-word (plist-get (decklet-db--require-card-row card-id) :word)))
-    (unless (string-equal old-word new-word)
-      (when (decklet-db--select-card-row-by-word new-word)
-        (user-error "Word \"%s\" already exists in the deck" new-word))
-      (sqlite-execute (decklet-db--ensure)
-                      "UPDATE cards SET word = ? WHERE card_id = ?;"
-                      (list new-word card-id)))))
+  "Set CARD-ID's word to NEW-WORD, already validated by the caller."
+  (sqlite-execute (decklet-db--ensure)
+                  "UPDATE cards SET word = ? WHERE card_id = ?;"
+                  (list new-word card-id)))
 
 (defun decklet-db--filter-sql (filter)
   "Return (SQL . PARAMS) for FILTER."
