@@ -228,9 +228,6 @@ Entries take the same forms as in `decklet-review-fixed-components'."
 (defvar decklet-review--render-card nil
   "Card plist being rendered, with `:meta' set to pre-rating state on undo.")
 
-(defvar-local decklet-review--last-layout nil
-  "Window size and text scale snapshot from the last render.")
-
 (defvar decklet-review--trail-past nil
   "Completed trail entries, newest first.
 Each entry is a plist (:card-id :grade :pre-meta :log-id).  Rating or
@@ -424,25 +421,10 @@ FIXED-OUTPUTS is centered vertically in the window."
   "Refresh review counters from database state."
   (setq decklet-review--counter (decklet-queue--counts)))
 
-(defun decklet-review--layout-key (window)
-  "Return the size of WINDOW and text scale used to center the review buffer."
-  (let ((graphic-p (display-graphic-p)))
-    (list (window-body-width window graphic-p)
-          (window-body-height window graphic-p)
-          (and (boundp 'text-scale-mode-amount) text-scale-mode-amount))))
-
-(defun decklet-review--refresh-visible ()
+(defun decklet-review--refresh-visible (&optional _window)
   "Refresh the review buffer if it is visible in a window."
   (when-let* ((buffer (and decklet-current-card-id (decklet-review--buffer))))
     (when (get-buffer-window buffer 'visible)
-      (decklet-review--render-buffer t))))
-
-(defun decklet-review--on-window-resize (&optional window)
-  "Redraw the review buffer if WINDOW's size or text scale changed."
-  (when-let* ((win (and decklet-current-card-id
-                        (or window (get-buffer-window (current-buffer) 'visible)))))
-    (unless (equal (decklet-review--layout-key win)
-                   decklet-review--last-layout)
       (decklet-review--render-buffer t))))
 
 (defun decklet-review--daily-goal-reached-p ()
@@ -460,7 +442,8 @@ FIXED-OUTPUTS is centered vertically in the window."
 
 (defun decklet-review--start-hint-timer ()
   "Start `decklet-review--hint-timer'."
-  (when (and (not decklet-review--hint-timer)
+  (when (and (not decklet-review--state-display-hint)
+             (not decklet-review--hint-timer)
              decklet-review-hint-delay
              (> decklet-review-hint-delay 0))
     (setq decklet-review--hint-timer
@@ -608,9 +591,7 @@ When KEEP-POSITION is non-nil, preserve the window scroll and point."
                          (insert (decklet-review--render-components))))))
         ;; Render using the review window so centering uses its dimensions.
         (if window
-            (progn
-              (setq decklet-review--last-layout (decklet-review--layout-key window))
-              (with-selected-window window (funcall render)))
+            (with-selected-window window (funcall render))
           (funcall render))
         (if (plist-get decklet-review--render-card :hint)
             (decklet-review--start-hint-timer)
@@ -1001,8 +982,8 @@ Otherwise remove only the dropped IDs."
       (hl-line-mode -1))
     (when (boundp 'global-hl-line-mode)
       (setq-local global-hl-line-mode nil)))
-  (add-hook 'window-size-change-functions #'decklet-review--on-window-resize nil t)
-  (add-hook 'text-scale-mode-hook #'decklet-review--on-window-resize nil t)
+  (add-hook 'window-size-change-functions #'decklet-review--refresh-visible nil t)
+  (add-hook 'text-scale-mode-hook #'decklet-review--refresh-visible nil t)
   (add-hook 'kill-buffer-hook #'decklet-review--on-kill-buffer nil t))
 
 (provide 'decklet-review)
