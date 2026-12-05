@@ -305,12 +305,12 @@ added card fires `decklet-cards-added-functions'."
       (while more
         (let* ((result (decklet--add-card word))
                (card-id (plist-get result :card-id))
-               (status (plist-get result :message))
+               (report (plist-get result :message))
                (editing interactive-p))
           (setq more nil)
           (while editing
             (pcase (read-char-choice
-                    (concat status "Add another? (y/n, ENTER=yes, H=hint, t=tags): ")
+                    (concat report "Add another? (y/n, ENTER=yes, H=hint, t=tags): ")
                     '(?y ?n ?\r ?H ?t))
               (?H (decklet-prompt-set-hint card-id))
               (?t (decklet-prompt-set-tags card-id))

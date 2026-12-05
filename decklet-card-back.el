@@ -70,7 +70,7 @@ Offer to save a modified buffer, and return nil if the user cancels."
 (define-minor-mode decklet-card-back-mode
   "Minor mode for editing a Decklet card back in a popup."
   :interactive nil
-  :lighter " DeckletEdit"
+  :lighter " Decklet-Back"
   (if decklet-card-back-mode
       (progn
         (setq-local buffer-offer-save 'always)

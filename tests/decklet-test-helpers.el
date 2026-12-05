@@ -29,7 +29,7 @@ on exit.  BODY can refer to `tmp-dir', the temporary directory."
           (decklet-fsrs-parameters nil)
           ;; Reset id counters so each test mints from a fresh state.
           (decklet-db--last-card-id nil)
-          (decklet-review-log--next-record-id nil)
+          (decklet-review-log--last-record-id nil)
           ;; Drop the cached log scan so daily-limit accounting starts
           ;; from an empty log in every test.
           (decklet-review-log--scan-cache nil)
@@ -106,7 +106,7 @@ KEYS are forwarded to `decklet-test--make-card-meta'."
 (defun decklet-test--log-rated (state &optional stamp)
   "Append a rated log record whose effective pre-state is STATE.
 STAMP defaults to now.  Returns the record id."
-  (let ((id (decklet--mint-monotonic-id 'decklet-review-log--next-record-id)))
+  (let ((id (decklet--mint-monotonic-id 'decklet-review-log--last-record-id)))
     (decklet-review-log--append-line
      (list :kind "rated"
            :id id

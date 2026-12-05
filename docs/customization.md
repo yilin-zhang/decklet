@@ -59,8 +59,8 @@ Operations:
 - `(sort FIELD DIRECTION)` sorts by `:due`, `:added`, `:last-review`,
   `:stability`, or `:difficulty` (`:asc` or `:desc`). Missing values come
   first in ascending order.
-- `(limit N)` keeps at most `N` cards minus the number already rated from this
-  group today.
+- `(limit N)` keeps at most `N` cards minus the cards this group already
+  handed out today.
 - `spread` (must be last) weaves the group's cards evenly into the earlier
   groups. Without `spread`, they appear after.
 
@@ -68,9 +68,10 @@ Operations:
 
 ### Daily Limits
 
-`(limit N)` caps a group at `N` ratings per review day. Skipping a card does
-not count, restarting Emacs keeps the count, and unused allowance does not
-carry over. Setting `N` to `0` pauses the group.
+`(limit N)` caps a group at `N` cards per review day. Rating the same card
+again does not use another slot, skipping a card does not count, restarting
+Emacs keeps the count, and unused allowance does not carry over. Setting `N`
+to `0` pauses the group.
 
 Each rating is counted under the card's state at review time, so a new word
 still counts against `new` after it moves to learning. Tag checks use each

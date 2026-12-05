@@ -116,20 +116,26 @@ disconnects when the body signals an error."
         (decklet-db--ensure))
       (should (decklet-session-active-p))
       (should decklet-db--conn))
-    ;; Disconnecting resets the card-id counter so switching directories
-    ;; mints ids from the new database's own max id.
-    (should-not (decklet-session-active-p))
-    (let ((other-dir (expand-file-name "other/" tmp-dir)))
-      (decklet-with-db
-        (decklet--add-card "a")
-        (decklet--add-card "b"))
+    (should-not (decklet-session-active-p))))
+
+(ert-deftest decklet-test-db-disconnect-resets-card-id-counter ()
+  "Disconnecting resets `decklet-db--last-card-id' for the next database."
+  (decklet-test--with-temp-db
+    (let ((other-dir (expand-file-name "other/" tmp-dir))
+          (seeded-id (+ (truncate (* (float-time) 1e6)) 1000000000000)))
       (let ((decklet-directory other-dir))
         (decklet-with-db
-          (decklet--add-card "x")
-          (should (equal '("x") (decklet-test--list-words)))))
+          (decklet-db--insert-card
+           "seeded" (decklet-test--make-card-meta :card-id seeded-id))))
+      ;; Mint an id in the first database, then switch to `other-dir'.
+      ;; If disconnect did not clear the counter, minting in `other-dir'
+      ;; would stay near wall-clock time and fall below SEEDED-ID.
       (decklet-with-db
-        (decklet--add-card "c")
-        (should (= 3 (length (decklet-test--list-words))))))))
+        (decklet--add-card "first"))
+      (let ((decklet-directory other-dir))
+        (decklet-with-db
+          (let ((next-id (plist-get (decklet--add-card "second") :card-id)))
+            (should (> next-id seeded-id))))))))
 
 ;;; Due queries
 

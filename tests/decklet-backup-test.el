@@ -71,16 +71,23 @@ backup can be restored."
   "Restore refuses while a session buffer is open, leaving the DB connected."
   (decklet-test--with-temp-db
     (decklet-db--ensure)
-    (let ((backup-file (expand-file-name "decklet-20260101T010101Z.sqlite" tmp-dir)))
-      (decklet-test--touch backup-file "backup")
+    (let* ((backup-dir (decklet-backup--directory))
+           (db-file (decklet-db-file))
+           (before (decklet-test--file-string db-file)))
+      (make-directory backup-dir t)
+      (decklet-test--touch (expand-file-name "decklet-20260101T010101Z.sqlite"
+                                             backup-dir)
+                           "backup")
+      (decklet-test--touch (expand-file-name "review-log-20260101T010101Z.jsonl"
+                                             backup-dir))
       (decklet-test--with-temp-buffers (buf)
         (with-current-buffer buf (decklet-db--acquire-session-buffer))
-        (cl-letf (((symbol-function 'decklet-backup--backup-files)
-                   (lambda () (list backup-file)))
-                  ((symbol-function 'decklet-backup--read-backup-choice)
-                   (lambda (_choices default) default)))
+        (cl-letf (((symbol-function 'decklet-backup--read-backup-choice)
+                   (lambda (_choices default) default))
+                  ((symbol-function 'yes-or-no-p) (lambda (_p) t)))
           (should-error (decklet-db-restore) :type 'user-error))
-        (should decklet-db--conn)))))
+        (should decklet-db--conn)
+        (should (string= before (decklet-test--file-string db-file)))))))
 
 (ert-deftest decklet-test-backup-restore-auto-disconnects-without-session ()
   "Restore respects pre-connect guards, backs up live data, and drops journals."

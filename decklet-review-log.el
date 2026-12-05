@@ -31,7 +31,7 @@ Every completed rating is appended to this file.  Consumers should
 treat the file as append-only and parse it one JSON object per line."
   (expand-file-name "review-log.jsonl" decklet-directory))
 
-(defvar decklet-review-log--next-record-id nil
+(defvar decklet-review-log--last-record-id nil
   "Last minted review log record id, or nil before the first mint.")
 
 ;; Low-level writer
@@ -77,7 +77,7 @@ WORD and CARD-ID identify the card, GRADE is 1-4, and OLD-META and
 NEW-META are the card meta before and after the rating."
   (let* ((now-str (decklet-card-meta-last-review new-meta))
          (record-id (decklet--mint-monotonic-id
-                     'decklet-review-log--next-record-id))
+                     'decklet-review-log--last-record-id))
          (last-review (decklet-card-meta-last-review old-meta))
          (record (list :kind "rated"
                        :id record-id

@@ -131,7 +131,7 @@ That holds when its state changes between ratings within the group."
       (dolist (state '("learning" "learning" "relearning"))
         (decklet-review-log--append-line
          (list :kind "rated"
-               :id (decklet--mint-monotonic-id 'decklet-review-log--next-record-id)
+               :id (decklet--mint-monotonic-id 'decklet-review-log--last-record-id)
                :card_id 999
                :t (decklet--now)
                :pre_state state

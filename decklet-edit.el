@@ -688,7 +688,6 @@ Accepts any hook signature; arguments are ignored."
     "m" #'decklet-edit-mark-at-point
     "u" #'decklet-edit-unmark-at-point
     "U" #'decklet-edit-unmark-all
-    "<remap> <tabulated-list-sort>" #'decklet-edit-refresh
     "g" #'decklet-edit-refresh
     "q" #'decklet-edit-quit)
   "Keymap for `decklet-edit-mode'.")
