@@ -67,15 +67,6 @@ Offer to save a modified buffer, and return nil if the user cancels."
         (?c nil)))))
 (put 'decklet-card-back--kill-buffer-query 'permanent-local-hook t)
 
-(defun decklet-card-back--close-at-session-end ()
-  "Kill the unmodified card back popups if this is the last session buffer.
-Review and edit call this while their buffer is being killed."
-  (unless (decklet-db--session-buffers (current-buffer))
-    (dolist (buffer (buffer-list))
-      (when (and (buffer-local-value 'decklet-card-back-mode buffer)
-                 (not (buffer-modified-p buffer)))
-        (kill-buffer buffer)))))
-
 (define-minor-mode decklet-card-back-mode
   "Minor mode for editing a Decklet card back in a popup."
   :interactive nil
@@ -91,6 +82,20 @@ Review and edit call this while their buffer is being killed."
     (remove-hook 'kill-buffer-query-functions
                  #'decklet-card-back--kill-buffer-query t)))
 (put 'decklet-card-back-mode 'permanent-local t)
+
+(defun decklet-card-back-release (&optional allow-modified)
+  "Close unmodified card back popups.
+Unless ALLOW-MODIFIED is non-nil, signal a `user-error' if any
+popup has unsaved edits."
+  (let ((popups (seq-filter (lambda (buffer)
+                              (buffer-local-value 'decklet-card-back-mode buffer))
+                            (buffer-list))))
+    (unless allow-modified
+      (when (seq-some #'buffer-modified-p popups)
+        (user-error "Save or discard the modified card backs first")))
+    (dolist (buffer popups)
+      (unless (buffer-modified-p buffer)
+        (kill-buffer buffer)))))
 
 (defun decklet-card-back--buffer-name (word)
   "Return the card back popup buffer name for WORD."

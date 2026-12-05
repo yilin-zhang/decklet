@@ -8,11 +8,10 @@
 
 ;;; Code:
 
-(require 'seq)
-
 (require 'decklet-core)
 (require 'decklet-db)
 (require 'decklet-review-log)
+(require 'decklet-card-back)
 
 ;; Backups
 
@@ -238,17 +237,12 @@ Registered by the review and edit modules on their session hooks."
       (when (decklet-db--session-buffers)
         (user-error
          "Please disconnect Decklet before restore; use `decklet-disconnect'"))
-      ;; Saving such a buffer after the restore would write its old
-      ;; content into the restored database.
-      (when (seq-some (lambda (buffer)
-                        (with-current-buffer buffer
-                          (and (bound-and-true-p decklet-card-back-mode)
-                               (buffer-modified-p))))
-                      (buffer-list))
-        (user-error "Save or discard the modified card backs before restore"))
       (when (yes-or-no-p (format "Restore %s to %s? "
                                  (file-name-nondirectory backup-file)
                                  db-file))
+        ;; Refuse modified card backs and close unmodified ones so stale
+        ;; pre-restore text cannot be saved back over the restored DB.
+        (decklet-card-back-release)
         ;; Release the file before replacing it.
         (decklet-db--disconnect)
         (run-hooks 'decklet-db-pre-connect-hook)
@@ -264,14 +258,7 @@ Registered by the review and edit modules on their session hooks."
                               (decklet-backup--timestamp)))
                 (let ((decklet-backup-prune-max-count nil))
                   (decklet-db-backup)))
-              (decklet-backup--replace-db-and-log backup-file review-log-backup)
-              ;; Close unmodified card-back popups so stale pre-restore text
-              ;; cannot be edited and saved back over the restored database.
-              (dolist (buffer (buffer-list))
-                (when (with-current-buffer buffer
-                        (and (bound-and-true-p decklet-card-back-mode)
-                             (not (buffer-modified-p))))
-                  (kill-buffer buffer))))
+              (decklet-backup--replace-db-and-log backup-file review-log-backup))
           (decklet-run-hook-isolated 'decklet-db-pre-disconnect-hook))
         (message "Restored database and review log from %s"
                  (file-name-nondirectory backup-file))))))
