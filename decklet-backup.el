@@ -115,7 +115,7 @@ are snapshots of the same state."
 
 (defun decklet-backup--prune-pairs ()
   "Prune old database backups and their matching review-log backups."
-  (when (and (integerp decklet-backup-prune-max-count)
+  (when (and decklet-backup-prune-max-count
              (> decklet-backup-prune-max-count 0))
     (dolist (database-backup
              (nthcdr decklet-backup-prune-max-count

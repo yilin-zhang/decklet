@@ -418,17 +418,6 @@ FIXED-OUTPUTS is centered vertically in the window."
                   (derived-mode-p 'decklet-review-mode)))
               (buffer-list)))
 
-(defun decklet-review--setup-buffer ()
-  "Set up the review buffer."
-  (let ((buffer (or (decklet-review--buffer)
-                    (get-buffer-create decklet-review-buffer-name))))
-    (with-current-buffer buffer
-      (let ((inhibit-read-only t))
-        (erase-buffer)
-        (unless (derived-mode-p 'decklet-review-mode)
-          (decklet-review-mode))))
-    buffer))
-
 (defun decklet-review--reset-ui-state ()
   "Reset UI state."
   (decklet-review--cancel-hint-timer)
@@ -627,8 +616,7 @@ When KEEP-POSITION is non-nil, preserve the window scroll and point."
     (with-current-buffer buffer
       (when decklet-review-hide-cursor
         (decklet-review--hide-cursor))
-      (let* ((card (and decklet-current-card-id
-                        (decklet-get-card decklet-current-card-id)))
+      (let* ((card (decklet-get-card decklet-current-card-id))
              ;; An undone card is re-rated from its state before the rating,
              ;; while the DB already holds the rated state.  Render from the
              ;; earlier state, so the intervals shown match what a grade does.
@@ -760,8 +748,7 @@ When current list is empty, re-check for due cards and continue if any exist."
       ;; Confirm the undone card by moving its entry back to the past side.
       (push (pop decklet-review--trail-future) decklet-review--trail-past)
     ;; Record a skip, so undo can come back to this card.
-    (when-let* ((meta (and decklet-current-card-id
-                           (decklet-get-card-meta decklet-current-card-id))))
+    (let ((meta (decklet-get-card-meta decklet-current-card-id)))
       (push (list :card-id decklet-current-card-id
                   :grade nil
                   :pre-meta (copy-decklet-card-meta meta))
@@ -836,8 +823,7 @@ The original rating stays in the DB until the card is re-rated."
       (message "Nothing to undo")
     ;; Outside undo the current card is not on the trail yet, so put
     ;; it back on the due queue to see it again after the undo.
-    (when (and (not (decklet-review--undo-in-progress-p))
-               decklet-current-card-id)
+    (unless (decklet-review--undo-in-progress-p)
       (push decklet-current-card-id decklet-review--due-card-ids))
     (push (pop decklet-review--trail-past) decklet-review--trail-future)
     (decklet-review--present-card
@@ -866,11 +852,8 @@ The original rating stays in the DB until the card is re-rated."
 (defun decklet-review-refresh ()
   "Refresh the review window."
   (interactive nil decklet-review-mode)
-  (when decklet-current-card-id
-    (let ((buffer (decklet-review--setup-buffer)))
-      (switch-to-buffer buffer)
-      (decklet-review--refresh-counter)
-      (decklet-review--render-buffer))))
+  (decklet-review--refresh-counter)
+  (decklet-review--render-buffer))
 
 (defun decklet-review-set-word ()
   "Prompt to rename the current word."
@@ -917,10 +900,12 @@ The original rating stays in the DB until the card is re-rated."
         (setq decklet-current-card-id nil
               decklet-review--trail-past nil
               decklet-review--trail-future nil)
-        (let ((buffer (decklet-review--setup-buffer))
+        (let ((buffer (get-buffer-create decklet-review-buffer-name))
               (started nil))
           (unwind-protect
               (progn
+                (with-current-buffer buffer
+                  (decklet-review-mode))
                 (switch-to-buffer buffer)
                 (run-hooks 'decklet-review-start-hook)
                 (decklet-review--refresh-counter)

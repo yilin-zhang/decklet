@@ -121,10 +121,8 @@ The result is one of `:new', `:learning', `:relearning', or `:review'."
                        (list :parameters decklet-fsrs-parameters)))))))
 
 (defun decklet--normalize-fsrs-state (state)
-  "Normalize STATE into an FSRS keyword."
-  (if (stringp state)
-      (intern (concat ":" state))
-    state))
+  "Normalize STATE string into an FSRS keyword."
+  (intern (concat ":" state)))
 
 (defun decklet-fsrs-state-string (state)
   "Return the serialized string representation of STATE."

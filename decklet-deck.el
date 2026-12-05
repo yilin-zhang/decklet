@@ -118,7 +118,6 @@ Emit a field-updated event only when the tags changed."
 
 (defun decklet-remove-card-tags (card-id tags)
   "Remove TAGS from CARD-ID and return the remaining tags."
-  (decklet-normalize-tags tags)
   (decklet-set-card-tags card-id (seq-difference (decklet-get-card-tags card-id) tags)))
 
 (defun decklet-read-tags (&optional initial prompt)

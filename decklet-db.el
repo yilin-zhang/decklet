@@ -81,8 +81,7 @@ Text is normalized when written, so it is taken as stored."
       (unwind-protect
           (progn
             (let ((db-file (decklet-db-file)))
-              (when-let* ((dir (file-name-directory db-file)))
-                (make-directory dir t))
+              (make-directory (file-name-directory db-file) t)
               (setq conn (sqlite-open db-file)))
             (sqlite-execute conn "PRAGMA journal_mode = TRUNCATE;")
             (sqlite-execute conn
@@ -330,17 +329,16 @@ across Emacs sessions; see `decklet--mint-monotonic-id'."
 
 (defun decklet-db--row->card-meta (row)
   "Convert card plist ROW into a `decklet-card-meta' instance."
-  (when row
-    (pcase-let (((map :card-id :added :last-review :due :state :step :stability :difficulty) row))
-      (make-decklet-card-meta
-       :card-id card-id
-       :added-date added
-       :last-review last-review
-       :due due
-       :state state
-       :step step
-       :stability stability
-       :difficulty difficulty))))
+  (pcase-let (((map :card-id :added :last-review :due :state :step :stability :difficulty) row))
+    (make-decklet-card-meta
+     :card-id card-id
+     :added-date added
+     :last-review last-review
+     :due due
+     :state state
+     :step step
+     :stability stability
+     :difficulty difficulty)))
 
 (defun decklet-db--row->card (row)
   "Return public card plist converted from ROW."

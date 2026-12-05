@@ -157,7 +157,7 @@ Each lifecycle hook fires once with the events of the whole batch."
             (delete-region (point-min) (point-max))
             (widen)
             (setq done (string-blank-p (buffer-string)))))
-        (when (and done (functionp decklet-batch--on-confirm))
+        (when (and done decklet-batch--on-confirm)
           (funcall decklet-batch--on-confirm
                    (mapcar (lambda (card) (plist-get card :word)) cards)))
         (message "Imported %d: %d added, %d refreshed, %d already existed%s"

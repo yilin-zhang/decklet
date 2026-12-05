@@ -39,8 +39,7 @@ treat the file as append-only and parse it one JSON object per line."
 (defun decklet-review-log--append-line (record)
   "Append RECORD plist as one JSONL line to `decklet-review-log-file'."
   (let ((log-file (decklet-review-log-file)))
-    (when-let* ((dir (file-name-directory log-file)))
-      (make-directory dir t))
+    (make-directory (file-name-directory log-file) t)
     (let* ((file (file-truename log-file))
            (size (file-attribute-size (file-attributes file)))
            ;; Guard against a prior truncated line swallowing the next record.
@@ -76,7 +75,7 @@ Return non-nil on success and nil on failure."
   "Append a rated event to the review log and return its record id.
 WORD and CARD-ID identify the card, GRADE is 1-4, and OLD-META and
 NEW-META are the card meta before and after the rating."
-  (let* ((now-str (or (decklet-card-meta-last-review new-meta) (decklet--now)))
+  (let* ((now-str (decklet-card-meta-last-review new-meta))
          (record-id (decklet--mint-monotonic-id
                      'decklet-review-log--next-record-id))
          (last-review (decklet-card-meta-last-review old-meta))

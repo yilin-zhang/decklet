@@ -134,13 +134,10 @@ Refreshing it while unselected would move point off the user's row.")
   (list
    (list :name "Word" :width 24 :sort t
          :value (lambda (row)
-                  (let* ((word (plist-get row :word))
-                         (face (if (eq decklet-edit--filter 'archived)
-                                   'decklet-edit-word-archived-face
-                                 'decklet-edit-word-face))
-                         (display (replace-regexp-in-string
-                                   "[\r\n]+" "↵" word nil 'literal)))
-                    (propertize display 'face face 'decklet-sort word))))
+                  (propertize (plist-get row :word)
+                              'face (if (eq decklet-edit--filter 'archived)
+                                        'decklet-edit-word-archived-face
+                                      'decklet-edit-word-face))))
    (list :name "Hint" :width 28
          :value (lambda (row)
                   (when-let* ((hint (plist-get row :hint)))
