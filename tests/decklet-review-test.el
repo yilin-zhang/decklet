@@ -12,9 +12,7 @@
          (with-current-buffer buf
            (decklet-review-mode)
            ,@body)
-       (when (buffer-live-p buf)
-         (with-current-buffer buf (setq kill-buffer-query-functions nil))
-         (kill-buffer buf)))))
+       (decklet-test--force-kill buf))))
 
 ;;; Grading
 

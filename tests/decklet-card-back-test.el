@@ -13,12 +13,6 @@
                 (eql card-id (buffer-local-value 'decklet-card-back--card-id buffer)))
               (buffer-list))))
 
-(defun decklet-card-back-test--kill (buf)
-  "Kill BUF, discarding any unsaved edits."
-  (when (buffer-live-p buf)
-    (with-current-buffer buf (set-buffer-modified-p nil))
-    (kill-buffer buf)))
-
 (ert-deftest decklet-test-card-back-kill-asks-before-losing-edits ()
   "Killing a modified card back asks to save, discard, or cancel.
 Save writes the edit, discard keeps the stored back, and cancel keeps
@@ -42,7 +36,7 @@ the buffer and its edit."
               (when alive (should (buffer-modified-p buf)))
               (should (equal stored (decklet-get-card-back
                                      (decklet-test--card-id "bright")))))
-          (decklet-card-back-test--kill buf))))))
+          (decklet-test--force-kill buf))))))
 
 (ert-deftest decklet-test-card-back-reopen-keeps-unsaved-edits ()
   "Reopening a modified card back keeps its unsaved edits, even after rename."
@@ -58,10 +52,29 @@ the buffer and its edit."
             (with-current-buffer buf
               (should (buffer-modified-p))
               (should (string= "draft" (buffer-string)))))
-        (decklet-card-back-test--kill buf)))))
+        (decklet-test--force-kill buf)))))
 
-(ert-deftest decklet-test-card-back-delete-and-narrow-preserve-content ()
-  "Saving while narrowed writes the full buffer; deleting preserves modified drafts."
+(ert-deftest decklet-test-card-back-save-narrowed-and-undo ()
+  "Saving while narrowed writes the whole buffer; undoing past save stays modified."
+  (decklet-test--with-temp-db
+    (let* ((id (plist-get (decklet-add-card "glow") :card-id))
+           (buf (decklet-card-back-test--open "glow")))
+      (unwind-protect
+          (progn
+            (with-current-buffer buf
+              (insert "line1\nline2")
+              (undo-boundary)
+              (narrow-to-region (point-min) (+ (point-min) 5))
+              (decklet-save-card-back))
+            (should (equal "line1\nline2" (decklet-get-card-back id)))
+            (with-current-buffer buf
+              (widen)
+              (undo)
+              (should (buffer-modified-p))))
+        (decklet-test--force-kill buf)))))
+
+(ert-deftest decklet-test-card-back-delete-detaches-unsaved-draft ()
+  "Deleting a card kills clean popups, detaches modified drafts from future saves."
   (decklet-test--with-temp-db
     (let* ((id (plist-get (decklet-add-card "glow") :card-id))
            (clean-id (plist-get (decklet-add-card "clean") :card-id))
@@ -71,17 +84,7 @@ the buffer and its edit."
       (unwind-protect
           (progn
             (with-current-buffer buf
-              (insert "line1\nline2")
-              (undo-boundary)
-              (narrow-to-region (point-min) (+ (point-min) 5))
-              (decklet-save-card-back))
-            (should (equal "line1\nline2" (decklet-get-card-back id)))
-            ;; Undoing past a save must still mark the popup as modified.
-            (with-current-buffer buf
-              (widen)
-              (undo)
-              (should (buffer-modified-p))
-              (insert "line1\nline2\ndraft"))
+              (insert "draft"))
             (decklet-delete-card clean-id)
             (should-not (buffer-live-p clean-buf))
             (decklet-delete-card id)
@@ -94,10 +97,10 @@ the buffer and its edit."
               (save-some-buffers t)
               (should-not (decklet-get-card-back new-id))
               (with-current-buffer buf
-                (should (string= "line1\nline2\ndraft" (buffer-string))))))
-        (decklet-card-back-test--kill buf)
-        (decklet-card-back-test--kill clean-buf)
-        (decklet-card-back-test--kill reopened)))))
+                (should (string= "draft" (buffer-string))))))
+        (decklet-test--force-kill buf)
+        (decklet-test--force-kill clean-buf)
+        (decklet-test--force-kill reopened)))))
 
 (ert-deftest decklet-test-card-back-save-outside-session-closes-connection ()
   "Saving a card back with no review or edit open writes it and disconnects.
@@ -114,7 +117,7 @@ The save opens the connection itself, so it must not leave it open."
             (should-not decklet-db--conn)
             (should (equal "quiet" (decklet-get-card-back
                                     (decklet-test--card-id "calm")))))
-        (decklet-card-back-test--kill buf)))))
+        (decklet-test--force-kill buf)))))
 
 (provide 'decklet-card-back-test)
 ;;; decklet-card-back-test.el ends here

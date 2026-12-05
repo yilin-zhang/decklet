@@ -9,8 +9,7 @@
 (ert-deftest decklet-test-deck-field-setters-fire-hook-only-on-change ()
   "Hint/back setters notify only for normalized value changes."
   (decklet-test--with-temp-db
-    (let ((id (decklet-test--add-card-meta "glow" :state :learning
-                                           :timestamp "20250101T000000Z"))
+    (let ((id (plist-get (decklet-add-card "glow") :card-id))
           (events nil))
       (let ((decklet-cards-field-updated-functions
              (list (lambda (evs) (setq events (append events evs))))))
@@ -44,15 +43,21 @@ Re-adding an already reviewed card leaves it unchanged."
                        (decklet-card-meta-due
                         (decklet-get-card-meta reviewed-id))))))))
 
-(ert-deftest decklet-test-deck-delete-and-readd-mints-new-id ()
-  "Deleting then re-adding a word gives the new card a fresh id, even after restart."
+(ert-deftest decklet-test-deck-mint-card-id-never-reuses-ids ()
+  "New card ids stay above the existing max and never reuse a deleted id."
   (decklet-test--with-temp-db
-    (decklet-add-card "beta")
-    (let ((first (decklet-test--card-id "beta")))
+    (let ((seeded-id (+ (truncate (* (float-time) 1e6)) 1000000000000)))
+      (decklet-with-db
+        (decklet-db--insert-card
+         "seeded" (decklet-test--make-card-meta :card-id seeded-id))
+        (let ((next-id (plist-get (decklet-add-card "second") :card-id)))
+          (should (> next-id seeded-id))))))
+  (decklet-test--with-temp-db
+    (let ((first (plist-get (decklet-add-card "beta") :card-id)))
       (decklet-delete-card first)
       (decklet-db--disconnect)
-      (decklet-add-card "beta")
-      (should-not (= first (decklet-test--card-id "beta"))))))
+      (let ((second (plist-get (decklet-add-card "beta") :card-id)))
+        (should-not (= first second))))))
 
 ;;; Rating commit
 

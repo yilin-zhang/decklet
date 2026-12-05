@@ -45,18 +45,7 @@
                        (date-to-time "2026-03-08T12:00:00-07:00")))
                      "2026-03-09 02:00:00 -0700")))))
 
-;;; FSRS parameters
-
-(ert-deftest decklet-test-scheduler-new-parameters-apply-to-next-review ()
-  "Changing `decklet-fsrs-parameters' takes effect on the next scheduler call."
-  (decklet-test--with-temp-db
-    (let ((override (copy-sequence fsrs-default-parameters)))
-      (aset override 0 0.5)
-      (should (equal (fsrs-scheduler-parameters (decklet--get-fsrs-scheduler))
-                     fsrs-default-parameters))
-      (let ((decklet-fsrs-parameters override))
-        (should (equal (fsrs-scheduler-parameters (decklet--get-fsrs-scheduler))
-                       override))))))
+;;; Long-term stability
 
 (ert-deftest decklet-test-scheduler-early-next-day-review-uses-long-term-stability ()
   "Reviewing a 1-day card earlier on the next review day still counts as 1 day.

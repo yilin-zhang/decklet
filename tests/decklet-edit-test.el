@@ -16,9 +16,7 @@ The buffer is killed on exit.  BODY can refer to `buf', the edit buffer."
            (decklet-edit-mode)
            (decklet-edit-refresh)
            ,@body)
-       (when (buffer-live-p buf)
-         (with-current-buffer buf (setq kill-buffer-query-functions nil))
-         (kill-buffer buf)))))
+       (decklet-test--force-kill buf))))
 
 (defun decklet-edit-test--confirm (fn)
   "Call FN with `yes-or-no-p' forced to t."

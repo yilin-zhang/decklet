@@ -23,8 +23,7 @@ on exit.  BODY can refer to `tmp-dir', the temporary directory."
           (decklet-backup-directory "backups")
           (decklet-db--conn nil)
           (decklet-db--in-operation nil)
-          ;; Shadow any user-set weights so scheduler tests can toggle the
-          ;; override without leaking the global value.
+          ;; Shadow any user-set weights so tests run against default FSRS parameters.
           (decklet-fsrs-parameters nil)
           ;; Reset the log id counter so each test mints from a fresh state.
           (decklet-review-log--last-record-id nil)
@@ -137,21 +136,21 @@ Reads `decklet-review-log-file', one JSON object per line."
 
 ;;; Buffers and files
 
+(defun decklet-test--force-kill (buf)
+  "Kill BUF if live, bypassing kill queries and unsaved-edit prompts."
+  (when (buffer-live-p buf)
+    (with-current-buffer buf
+      (setq kill-buffer-query-functions nil)
+      (set-buffer-modified-p nil))
+    (kill-buffer buf)))
+
 (defmacro decklet-test--with-temp-buffers (names &rest body)
-  "Bind each symbol in NAMES to a fresh buffer, run BODY, kill them on exit.
-Teardown clears `kill-buffer-query-functions' in each buffer first, so a
-buffer that installed a blocking query, such as a dirty card back, still
-dies."
+  "Bind each symbol in NAMES to a fresh buffer, run BODY, kill them on exit."
   (declare (indent 1) (debug t))
   `(let ,(mapcar (lambda (n) `(,n (generate-new-buffer ,(format " *%s*" n)))) names)
      (unwind-protect
          (progn ,@body)
-       ,@(mapcar (lambda (n)
-                   `(when (buffer-live-p ,n)
-                      (with-current-buffer ,n
-                        (setq kill-buffer-query-functions nil))
-                      (kill-buffer ,n)))
-                 names))))
+       ,@(mapcar (lambda (n) `(decklet-test--force-kill ,n)) names))))
 
 (defun decklet-test--touch (file &optional content)
   "Create FILE with CONTENT (default \"dummy\")."

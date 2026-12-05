@@ -67,119 +67,92 @@ backup can be restored."
 
 ;;; Restore
 
-(ert-deftest decklet-test-backup-restore-errors-with-session-buffers-open ()
-  "Restore refuses while a session buffer is open, leaving the DB connected."
+(defun decklet-backup-test--seed-pair (backup-dir &optional db-body log-body)
+  "Write a timestamped backup pair in BACKUP-DIR with DB-BODY and LOG-BODY.
+When LOG-BODY is `:omit', skip writing the review-log backup."
+  (make-directory backup-dir t)
+  (let ((db-backup (expand-file-name "decklet-20260101T010101Z.sqlite"
+                                     backup-dir))
+        (log-backup (expand-file-name "review-log-20260101T010101Z.jsonl"
+                                      backup-dir)))
+    (decklet-test--touch db-backup (or db-body "backup-payload"))
+    (set-file-times db-backup (date-to-time "2026-01-01T01:01:01Z"))
+    (unless (eq log-body :omit)
+      (decklet-test--touch log-backup (or log-body "log-payload")))))
+
+(defun decklet-backup-test--run-restore ()
+  "Run `decklet-db-restore', choosing the default backup and confirming."
+  (cl-letf (((symbol-function 'decklet-backup--read-backup-choice)
+             (lambda (_choices default) default))
+            ((symbol-function 'yes-or-no-p) (lambda (_p) t)))
+    (decklet-db-restore)))
+
+(ert-deftest decklet-test-backup-restore-refuses-unsafe-states ()
+  "Restore refuses and leaves the DB untouched across all unsafe states.
+Covers an open session buffer, a modified card back, a refusing
+pre-connect hook, and a backup missing its paired review log."
+  ;; Open session buffer keeps the connection and DB intact.
   (decklet-test--with-temp-db
     (decklet-db--ensure)
-    (let* ((backup-dir (decklet-backup--directory))
-           (db-file (decklet-db-file))
-           (before (decklet-test--file-string db-file)))
-      (make-directory backup-dir t)
-      (decklet-test--touch (expand-file-name "decklet-20260101T010101Z.sqlite"
-                                             backup-dir)
-                           "backup")
-      (decklet-test--touch (expand-file-name "review-log-20260101T010101Z.jsonl"
-                                             backup-dir))
+    (let ((before (decklet-test--file-string (decklet-db-file))))
+      (decklet-backup-test--seed-pair (decklet-backup--directory))
       (decklet-test--with-temp-buffers (buf)
         (with-current-buffer buf (decklet-db--acquire-session-buffer))
-        (cl-letf (((symbol-function 'decklet-backup--read-backup-choice)
-                   (lambda (_choices default) default))
-                  ((symbol-function 'yes-or-no-p) (lambda (_p) t)))
-          (should-error (decklet-db-restore) :type 'user-error))
+        (should-error (decklet-backup-test--run-restore) :type 'user-error)
         (should decklet-db--conn)
-        (should (string= before (decklet-test--file-string db-file)))))))
-
-(ert-deftest decklet-test-backup-restore-auto-disconnects-without-session ()
-  "Restore respects pre-connect guards, backs up live data, and drops journals."
-  (decklet-test--with-temp-db
-    (decklet-add-card "live-word")
-    (let* ((backup-dir (decklet-backup--directory))
-           (db-file (decklet-db-file))
-           (log-file (decklet-review-log-file))
-           (database-payload "backup-payload")
-           (log-payload "log-payload")
-           (backup-file (expand-file-name
-                         "decklet-20260101T010101Z.sqlite"
-                         backup-dir))
-           (log-backup (expand-file-name
-                        "review-log-20260101T010101Z.jsonl"
-                        backup-dir))
-           (journal-file (concat db-file "-journal"))
-           (live-before (decklet-test--file-string db-file))
-           (decklet-backup-prune-max-count 1))
-      (make-directory backup-dir t)
-      (decklet-test--touch backup-file database-payload)
-      (set-file-times backup-file (date-to-time "2026-01-01T01:01:01Z"))
-      (decklet-test--touch log-backup log-payload)
-      (decklet-test--touch journal-file "stale-journal")
-      ;; A refusing pre-connect hook aborts before overwriting the DB.
-      (let ((decklet-db-pre-connect-hook
-             (list (lambda () (user-error "Sync busy")))))
-        (cl-letf (((symbol-function 'decklet-backup--read-backup-choice)
-                   (lambda (_choices default) default))
-                  ((symbol-function 'yes-or-no-p) (lambda (_p) t)))
-          (should-error (decklet-db-restore) :type 'user-error)))
-      (should (string= live-before (decklet-test--file-string db-file)))
-      ;; With the guard passing, restore backs up the live DB without pruning
-      ;; the chosen backup, clears stale journal sidecars, and pairs disconnect.
-      (let* ((connects 0)
-             (disconnects 0)
-             (decklet-db-pre-connect-hook (list (lambda () (cl-incf connects))))
-             (decklet-db-pre-disconnect-hook (list (lambda () (cl-incf disconnects)))))
-        (cl-letf (((symbol-function 'decklet-backup--read-backup-choice)
-                   (lambda (_choices default) default))
-                  ((symbol-function 'yes-or-no-p) (lambda (_p) t)))
-          (decklet-db-restore))
-        (should (= connects 1))
-        (should (= disconnects 1)))
-      (should-not decklet-db--conn)
-      (should-not (file-exists-p journal-file))
-      (should (= 2 (length (decklet-backup--backup-files))))
-      (should (string= (decklet-test--file-string db-file)
-                       database-payload))
-      (should (string= (decklet-test--file-string log-file)
-                       log-payload)))))
-
-(ert-deftest decklet-test-backup-restore-refuses-with-modified-card-back ()
-  "Restore refuses while a card back has unsaved edits, leaving the DB as is.
-Saving that edit later would write it into the restored database."
+        (should (string= before (decklet-test--file-string (decklet-db-file)))))))
+  ;; Modified card back refuses before overwriting the DB.
   (decklet-test--with-temp-db
     (decklet-add-card "kept")
     (decklet-db--disconnect)
-    (let* ((backup-dir (decklet-backup--directory))
-           (db-file (decklet-db-file))
-           (backup-file (expand-file-name "decklet-20260101T010101Z.sqlite"
-                                          backup-dir))
-           (before (decklet-test--file-string db-file)))
-      (make-directory backup-dir t)
-      (decklet-test--touch backup-file "backup-payload")
-      (decklet-test--touch (expand-file-name "review-log-20260101T010101Z.jsonl"
-                                             backup-dir))
+    (let ((before (decklet-test--file-string (decklet-db-file))))
+      (decklet-backup-test--seed-pair (decklet-backup--directory))
       (decklet-test--with-temp-buffers (popup)
         (with-current-buffer popup
           (decklet-card-back-mode 1)
           (insert "unsaved"))
-        (cl-letf (((symbol-function 'decklet-backup--read-backup-choice)
-                   (lambda (_choices default) default))
-                  ((symbol-function 'yes-or-no-p) (lambda (_p) t)))
-          (should-error (decklet-db-restore) :type 'user-error)))
-      (should (string= before (decklet-test--file-string db-file))))))
-
-(ert-deftest decklet-test-backup-restore-requires-matching-review-log ()
-  "Restore refuses a database backup whose paired review log is missing."
+        (should-error (decklet-backup-test--run-restore) :type 'user-error))
+      (should (string= before (decklet-test--file-string (decklet-db-file))))))
+  ;; Refusing pre-connect hook aborts before overwriting the DB.
   (decklet-test--with-temp-db
+    (decklet-add-card "live-word")
+    (let ((before (decklet-test--file-string (decklet-db-file)))
+          (decklet-db-pre-connect-hook
+           (list (lambda () (user-error "Sync busy")))))
+      (decklet-backup-test--seed-pair (decklet-backup--directory))
+      (should-error (decklet-backup-test--run-restore) :type 'user-error)
+      (should (string= before (decklet-test--file-string (decklet-db-file))))))
+  ;; Missing paired review log refuses without creating a DB.
+  (decklet-test--with-temp-db
+    (decklet-backup-test--seed-pair (decklet-backup--directory)
+                                    "backup-payload" :omit)
+    (should-error (decklet-backup-test--run-restore) :type 'user-error)
+    (should-not (file-exists-p (decklet-db-file)))))
+
+(ert-deftest decklet-test-backup-restore-swaps-files-and-clears-journal ()
+  "Restore backs up live data, drops journals, swaps both files, and disconnects."
+  (decklet-test--with-temp-db
+    (decklet-add-card "live-word")
+    (decklet-db--disconnect)
     (let* ((backup-dir (decklet-backup--directory))
-           (backup-file (expand-file-name
-                         "decklet-20260101T010101Z.sqlite"
-                         backup-dir)))
-      (make-directory backup-dir t)
-      (decklet-test--touch backup-file "backup-payload")
-      (cl-letf (((symbol-function 'decklet-backup--backup-files)
-                 (lambda () (list backup-file)))
-                ((symbol-function 'decklet-backup--read-backup-choice)
-                 (lambda (_choices default) default)))
-        (should-error (decklet-db-restore) :type 'user-error))
-      (should-not (file-exists-p (decklet-db-file))))))
+           (db-file (decklet-db-file))
+           (log-file (decklet-review-log-file))
+           (journal-file (concat db-file "-journal"))
+           (decklet-backup-prune-max-count 1)
+           (connects 0)
+           (disconnects 0)
+           (decklet-db-pre-connect-hook (list (lambda () (cl-incf connects))))
+           (decklet-db-pre-disconnect-hook (list (lambda () (cl-incf disconnects)))))
+      (decklet-backup-test--seed-pair backup-dir "backup-payload" "log-payload")
+      (decklet-test--touch journal-file "stale-journal")
+      (decklet-backup-test--run-restore)
+      (should (= connects 1))
+      (should (= disconnects 1))
+      (should-not decklet-db--conn)
+      (should-not (file-exists-p journal-file))
+      (should (= 2 (length (decklet-backup--backup-files))))
+      (should (string= (decklet-test--file-string db-file) "backup-payload"))
+      (should (string= (decklet-test--file-string log-file) "log-payload")))))
 
 (ert-deftest decklet-test-backup-restore-failure-keeps-current-files ()
   "If the review log cannot be restored, the database is not restored either."

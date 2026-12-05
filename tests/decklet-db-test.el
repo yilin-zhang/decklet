@@ -118,16 +118,6 @@ disconnects when the body signals an error."
       (should decklet-db--conn))
     (should-not (decklet-session-active-p))))
 
-(ert-deftest decklet-test-db-mint-card-id-stays-above-existing-max ()
-  "Minting a card id stays above the database's highest existing id."
-  (decklet-test--with-temp-db
-    (let ((seeded-id (+ (truncate (* (float-time) 1e6)) 1000000000000)))
-      (decklet-with-db
-        (decklet-db--insert-card
-         "seeded" (decklet-test--make-card-meta :card-id seeded-id))
-        (let ((next-id (plist-get (decklet-add-card "second") :card-id)))
-          (should (> next-id seeded-id)))))))
-
 ;;; Due queries
 
 (ert-deftest decklet-test-db-due-items-follow-review-day-boundaries ()
