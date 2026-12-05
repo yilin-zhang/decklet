@@ -159,9 +159,7 @@ Saving that edit later would write it into the restored database."
         (with-current-buffer popup
           (decklet-card-back-mode 1)
           (insert "unsaved"))
-        (cl-letf (((symbol-function 'decklet-backup--backup-files)
-                   (lambda () (list backup-file)))
-                  ((symbol-function 'decklet-backup--read-backup-choice)
+        (cl-letf (((symbol-function 'decklet-backup--read-backup-choice)
                    (lambda (_choices default) default))
                   ((symbol-function 'yes-or-no-p) (lambda (_p) t)))
           (should-error (decklet-db-restore) :type 'user-error)))

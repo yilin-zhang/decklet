@@ -86,12 +86,15 @@ the buffer and its edit."
             (should-not (buffer-live-p clean-buf))
             (decklet-delete-card id)
             (should (buffer-live-p buf))
-            (decklet--add-card "glow")
-            (setq reopened (decklet-card-back-test--open "glow"))
-            (should-not (eq reopened buf))
-            (with-current-buffer buf
-              (should-not (memq #'decklet-save-card-back write-contents-functions))
-              (should (string= "line1\nline2\ndraft" (buffer-string)))))
+            (let ((new-id (plist-get (decklet--add-card "glow") :card-id)))
+              (setq reopened (decklet-card-back-test--open "glow"))
+              (should-not (eq reopened buf))
+              ;; Detached drafts are skipped by `save-some-buffers' and do not
+              ;; write over a newly added card with the same word.
+              (save-some-buffers t)
+              (should-not (decklet-get-card-back new-id))
+              (with-current-buffer buf
+                (should (string= "line1\nline2\ndraft" (buffer-string))))))
         (decklet-card-back-test--kill buf)
         (decklet-card-back-test--kill clean-buf)
         (decklet-card-back-test--kill reopened)))))

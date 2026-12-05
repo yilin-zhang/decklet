@@ -48,7 +48,7 @@ on exit.  BODY can refer to `tmp-dir', the temporary directory."
            (copy-sequence (default-value 'decklet-review--counter))))
      (unwind-protect
          (progn ,@body)
-       (when (and (boundp 'decklet-db--conn) decklet-db--conn)
+       (when decklet-db--conn
          (sqlite-close decklet-db--conn)
          (setq decklet-db--conn nil))
        (delete-directory tmp-dir t))))
@@ -103,14 +103,15 @@ KEYS are forwarded to `decklet-test--make-card-meta'."
 
 ;;; Review-log readback
 
-(defun decklet-test--log-rated (state &optional stamp)
+(defun decklet-test--log-rated (state &optional stamp card-id)
   "Append a rated log record whose effective pre-state is STATE.
-STAMP defaults to now.  Returns the record id."
+STAMP defaults to now and CARD-ID defaults to the record id.
+Returns the record id."
   (let ((id (decklet--mint-monotonic-id 'decklet-review-log--last-record-id)))
     (decklet-review-log--append-line
      (list :kind "rated"
            :id id
-           :card_id id
+           :card_id (or card-id id)
            :t (or stamp (decklet--now))
            :word (format "logged-%s" id)
            :grade 3
@@ -164,6 +165,14 @@ dies."
 (defun decklet-test--file-string (file)
   "Return the contents of FILE as a string."
   (with-temp-buffer (insert-file-contents file) (buffer-string)))
+
+(defmacro decklet-test--in-los-angeles (&rest body)
+  "Run BODY with TZ set to America/Los_Angeles, restoring it afterwards."
+  (declare (indent 0) (debug t))
+  `(let ((old-tz (getenv "TZ")))
+     (unwind-protect
+         (progn (setenv "TZ" "America/Los_Angeles") ,@body)
+       (setenv "TZ" old-tz))))
 
 (provide 'decklet-test-helpers)
 ;;; decklet-test-helpers.el ends here

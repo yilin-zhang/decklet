@@ -7,21 +7,13 @@
 
 ;;; Review-day boundaries
 
-(defmacro decklet-test-scheduler--in-los-angeles (&rest body)
-  "Run BODY with TZ set to America/Los_Angeles, restoring it afterwards."
-  (declare (indent 0) (debug t))
-  `(let ((old-tz (getenv "TZ")))
-     (unwind-protect
-         (progn (setenv "TZ" "America/Los_Angeles") ,@body)
-       (setenv "TZ" old-tz))))
-
 (defun decklet-test-scheduler--local (time)
   "Format TIME as a Los Angeles wall-clock string with its offset."
   (format-time-string "%F %T %z" time "America/Los_Angeles"))
 
 (ert-deftest decklet-test-scheduler-rollover-follows-calendar-across-dst ()
   "Review-day boundaries keep their wall-clock hour across DST changes."
-  (decklet-test-scheduler--in-los-angeles
+  (decklet-test--in-los-angeles
     (let ((decklet-day-rollover-hour 4))
       (should (equal (decklet-test-scheduler--local
                       (decklet--next-day-start-time
@@ -42,7 +34,7 @@
 
 (ert-deftest decklet-test-scheduler-rollover-normalizes-missing-dst-hour ()
   "A rollover in the spring DST gap advances to the next valid hour."
-  (decklet-test-scheduler--in-los-angeles
+  (decklet-test--in-los-angeles
     (let ((decklet-day-rollover-hour 2))
       (should (equal (decklet-test-scheduler--local
                       (decklet--next-day-start-time
@@ -63,7 +55,7 @@ The scheduler is cached, so a stale cache would keep the old weights."
       (aset override 0 0.5)
       (should (equal (fsrs-scheduler-parameters (decklet--get-fsrs-scheduler))
                      fsrs-default-parameters))
-      (customize-set-variable 'decklet-fsrs-parameters override)
+      (setopt decklet-fsrs-parameters override)
       (should (equal (fsrs-scheduler-parameters (decklet--get-fsrs-scheduler))
                      override)))))
 
@@ -71,7 +63,7 @@ The scheduler is cached, so a stale cache would keep the old weights."
   "Reviewing a 1-day card earlier on the next review day still counts as 1 day.
 The stored `last-review' stays at the real review timestamp."
   (decklet-test--with-temp-db
-    (decklet-test-scheduler--in-los-angeles
+    (decklet-test--in-los-angeles
       (let* ((decklet-day-rollover-hour 4)
              (t-prev (date-to-time "2026-01-01T21:00:00-08:00"))
              (t-early (date-to-time "2026-01-02T20:00:00-08:00"))

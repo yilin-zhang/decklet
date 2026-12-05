@@ -129,13 +129,7 @@ That holds when its state changes between ratings within the group."
       (dolist (word '("learn-a" "learn-b"))
         (decklet-test--add-card-meta word :state :learning))
       (dolist (state '("learning" "learning" "relearning"))
-        (decklet-review-log--append-line
-         (list :kind "rated"
-               :id (decklet--mint-monotonic-id 'decklet-review-log--last-record-id)
-               :card_id 999
-               :t (decklet--now)
-               :pre_state state
-               :pre_effective_state state)))
+        (decklet-test--log-rated state nil 999))
       (should (= 1 (length (decklet-queue-due-card-ids)))))))
 
 (ert-deftest decklet-test-queue-retrospective-budget-and-restart ()

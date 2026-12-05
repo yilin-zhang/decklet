@@ -23,20 +23,34 @@
 ;;; Card identity
 
 (ert-deftest decklet-test-deck-add-card-refresh-preserves-id ()
-  "Re-adding an existing new card refreshes it in place with the same id."
+  "Re-adding an existing new card refreshes it in place with the same id.
+Re-adding an already reviewed card leaves it unchanged."
   (decklet-test--with-temp-db
-    (let ((decklet-add-and-refresh t))
-      (decklet--add-card "alpha")
-      (let ((first (decklet-test--card-id "alpha")))
-        (decklet--add-card "alpha")
-        (should (= first (decklet-test--card-id "alpha")))))))
+    (let* ((decklet-add-and-refresh t)
+           (old-ts "20250101T000000Z")
+           (new-id (decklet-test--add-card-meta
+                    "alpha" :last-review nil :timestamp old-ts))
+           (reviewed-id (decklet-test--add-card-meta
+                         "beta" :state :review :timestamp old-ts)))
+      (let ((refreshed (decklet--add-card "alpha")))
+        (should (eq 'refreshed (plist-get refreshed :status)))
+        (should (= new-id (plist-get refreshed :card-id)))
+        (should-not (equal old-ts
+                           (decklet-card-meta-added-date
+                            (decklet-get-card-meta new-id)))))
+      (let ((existing (decklet--add-card "beta")))
+        (should (eq 'exists (plist-get existing :status)))
+        (should (equal old-ts
+                       (decklet-card-meta-due
+                        (decklet-get-card-meta reviewed-id))))))))
 
 (ert-deftest decklet-test-deck-delete-and-readd-mints-new-id ()
-  "Deleting then re-adding a word gives the new card a fresh id."
+  "Deleting then re-adding a word gives the new card a fresh id, even after restart."
   (decklet-test--with-temp-db
     (decklet--add-card "beta")
     (let ((first (decklet-test--card-id "beta")))
       (decklet-delete-card first)
+      (decklet-db--disconnect)
       (decklet--add-card "beta")
       (should-not (= first (decklet-test--card-id "beta"))))))
 
