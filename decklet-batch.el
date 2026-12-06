@@ -65,9 +65,9 @@ Word lines are emphasized; only the hint prefix is subdued."
   (font-lock-refresh-defaults))
 
 (defun decklet-batch--collect-cards ()
-  "Parse the batch buffer into plists of :word, :hint and :tags.
-The Commentary describes the line format.  A malformed line signals a
-`user-error' before any card is written."
+  "Parse the batch buffer into plists of :word, :hint, and :tags.
+The Commentary describes the line format.  Signal a `user-error' on a
+malformed line."
   (let ((cards nil) (current nil))
     ;; Respect any active narrowing so users can import just that region.
     (dolist (line (split-string (buffer-string) "\n" t "[ \t\r]+"))

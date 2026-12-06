@@ -4,8 +4,8 @@
 
 ;;; Commentary:
 
-;; Shared settings, palette faces, tag helpers, lifecycle hooks,
-;; sidecar naming and monotonic id minting used across modules.
+;; Shared settings, palette faces, tag and text helpers, lifecycle
+;; hooks, and sidecar file naming.
 
 ;;; Code:
 
@@ -89,9 +89,9 @@ Names are case-sensitive, nonempty, and contain no whitespace or colon."
         trimmed))))
 
 ;; Lifecycle hooks for extensions.  Each is called with one argument,
-;; a non-empty list of per-card event plists.  A batch add fires it once
-;; for the whole batch.  Every event has a `:card-id'; each hook's
-;; docstring lists the other keys.
+;; a non-empty list of per-card event plists (see
+;; `decklet-with-batched-events').  Every event has a `:card-id'.
+;; Each hook's docstring lists the other keys.
 
 (defvar decklet-cards-added-functions nil
   "Abnormal hook called with (EVENTS) after new cards are added.
@@ -102,8 +102,7 @@ Each event plist has keys:
   "Abnormal hook called with (EVENTS) after cards are deleted.
 Each event plist has keys:
   :card-id  id of the deleted card.
-  :card     full card plist captured before deletion, with keys
-            `:word', `:hint', `:back', `:tags', and `:meta'.")
+  :card     card plist captured before deletion (see `decklet-get-card').")
 
 (defvar decklet-cards-renamed-functions nil
   "Abnormal hook called with (EVENTS) after cards are renamed.
@@ -127,8 +126,8 @@ Each event plist has keys:
   "Abnormal hook called with (EVENTS) after card fields are updated.
 Each event plist has keys:
   :card-id  id of the updated card.
-  :field    symbol naming the field (`hint', `back', `tags', or an
-            extension-defined symbol such as `image').")
+  :field    symbol naming the updated field (a core field or an
+            extension-defined symbol).")
 
 (defvar decklet-cards-rated-functions nil
   "Abnormal hook called with (EVENTS) after cards are graded.
@@ -137,15 +136,11 @@ Each event plist has keys:
   :old-meta     card meta before this grading (the FSRS base state used).
   :grade        the grade (1=Again, 2=Hard, 3=Good, 4=Easy).
   :new-meta     card meta after FSRS scheduled the rating.
-  :prior-grade  the grade being replaced when the user undoes a rating
-                and re-rates the card, or nil.  Per-grade counters
-                should take it back.
-Undo, confirming an undone rating and skipping a card fire nothing.")
+  :prior-grade  previous grade being replaced by this rating, or nil.")
 
 (defun decklet-run-hook-isolated (hook &rest args)
   "Run HOOK with ARGS, isolating subscriber failures.
-Every subscriber runs.  An error from one is reported as a warning,
-since the core operation has already committed."
+Every subscriber runs.  An error from one is reported as a warning."
   (apply
    #'run-hook-wrapped
    hook

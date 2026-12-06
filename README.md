@@ -311,27 +311,19 @@ in the [customization guide](docs/customization.md).
 
 ### Review Order
 
-`decklet-review-order` controls which due cards appear and in what order. Each
-entry is a plist with `:filter` and optional `:order`, `:limit`, and `:spread`
-keys.
+`decklet-review-order` controls which due cards appear, in what order, and with
+what daily caps. For example, to cap intake at 120 reviews and 10 new cards a
+day:
 
 ```emacs-lisp
-;; The default offers learning cards first, then reviews, then the newest words.
-(setopt decklet-review-order
-        '((:filter (state :learning :relearning) :order (:due :asc))
-          (:filter (state :review) :order :shuffle)
-          (:filter (state :new) :order (:added :desc))))
-
-;; For steady intake, allow at most 120 reviews and 10 new cards a day.
 (setopt decklet-review-order
         '((:filter (state :learning :relearning) :order (:due :asc))
           (:filter (state :review) :order :shuffle :limit 120)
           (:filter (state :new) :order (:added :desc) :limit 10 :spread t)))
 ```
 
-Groups can also filter by tag, cap new cards per topic, and mix cards into the
-queue. See [Review Order](docs/customization.md#review-order) in the
-customization guide.
+See [Review Order](docs/customization.md#review-order) in the customization
+guide for the default order, filter syntax, and options.
 
 ### Scheduling
 
@@ -376,16 +368,11 @@ Hooks for card events (added, deleted, renamed, rated) are described in
 
 ### Backup
 
-- Decklet backs up when a review or edit session starts and quits, and only
-  when the database has changed.
-- Each backup holds the database and the review log, so a restore brings back
-  both together.
-- Decklet keeps the newest `decklet-backup-prune-max-count` backups and deletes
-  older ones.
-
-`M-x decklet-db-backup` makes a backup now, and `M-x decklet-db-restore`
-restores one you pick from a list, newest first. See
-[Backup](docs/customization.md#backup) for options.
+Decklet automatically saves paired snapshots of the database and review log when
+the database changes and prunes older backups. Use `M-x decklet-db-backup` to
+back up on demand and `M-x decklet-db-restore` to restore a saved pair. See
+[Backup](docs/customization.md#backup) for when automatic backups run and how to
+configure them.
 
 ## Extensions
 

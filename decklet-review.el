@@ -643,8 +643,8 @@ They were rated from the state the re-rate just replaced."
 
 (defun decklet-review--nothing-due-message (queue-fn)
   "Return the message explaining why QUEUE-FN has no card on offer.
-For the default queue, the message names a spent daily limit and the
-wait for the next learning card."
+For the default queue, mention a spent daily limit and the wait until
+the next due card, if any."
   (if (not (eq queue-fn #'decklet-queue-due-card-ids))
       "No more cards"
     (decklet-review--refresh-counter)
@@ -703,9 +703,8 @@ wait for the next learning card."
          (decklet-review--nothing-due-message queue-fn))))))
 
 (defun decklet-review-next-card ()
-  "Review the next due card.
-When in undo state, confirm the current undone card and advance.
-When current list is empty, re-check for due cards and continue if any exist."
+  "Skip the current card and advance to the next one.
+When in undo state, confirm the undone card and advance."
   (interactive nil decklet-review-mode)
   (if (decklet-review--undo-in-progress-p)
       ;; Confirm the undone card by moving its entry back to the past side.
@@ -727,8 +726,7 @@ When current list is empty, re-check for due cards and continue if any exist."
         decklet-review--trail-future nil))
 
 (defun decklet-review--on-kill-buffer ()
-  "Clear the review session state when the review buffer is killed.
-This runs for `decklet-review-quit' and for a plain `kill-buffer' alike."
+  "Clear review session state when the review buffer is killed."
   (decklet-review--reset-session)
   (decklet-review--reset-ui-state)
   (unless (decklet-db--session-buffers (current-buffer))
@@ -842,7 +840,7 @@ The original rating stays in the DB until the card is re-rated."
       (message "Deleted \"%s\" from the deck." word))))
 
 (defun decklet-review-show-card-back ()
-  "Show the card back for the current word in a read-only popup."
+  "Open the card back popup for the current word."
   (interactive nil decklet-review-mode)
   (decklet-show-card-back (decklet-get-card-word decklet-current-card-id)))
 

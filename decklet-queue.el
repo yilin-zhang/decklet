@@ -22,7 +22,7 @@
   "Inputs and result of the most recent `decklet-queue--build'.")
 
 (defun decklet-queue--clear-cache ()
-  "Drop the cached queue when the DB disconnects."
+  "Drop the cached review queue."
   (setq decklet-queue--cache nil))
 
 (add-hook 'decklet-db-pre-disconnect-hook #'decklet-queue--clear-cache)
@@ -205,11 +205,11 @@ maps card ids to tag lists, or is nil when no group checks tags."
     (mapcar #'nreverse buckets)))
 
 (defun decklet-queue--build (&optional time)
-  "Build the review queue for TIME, shared by drawing and counters.
-The result is a plist with :due, every due card, :queue, the queue,
-and :limited, non-nil when a limit held cards back.  Current tags
-assign both due cards and today's ratings to groups.  Unchanged inputs
-reuse the queue so counter refreshes do not reshuffle cards."
+  "Build the review queue for TIME.
+Return a plist with :due (all due cards), :queue (the ordered queue),
+and :limited (non-nil when a daily limit held cards back).  Current
+tags assign both due cards and today's ratings to groups.  Unchanged
+inputs reuse the cached queue to avoid reshuffling."
   (let* ((now (or time (current-time)))
          (day-start (decklet-day-start-time now))
          ;; ((:card-id 7 :effective-state :new :added "..." ...) ...)

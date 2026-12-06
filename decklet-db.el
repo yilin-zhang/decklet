@@ -135,8 +135,7 @@ still present in `buffer-list'."
               (buffer-list)))
 
 (defun decklet-db--disconnect-if-idle ()
-  "Disconnect the DB when no session buffer is open.
-Used after one-shot work outside a session, which opens the connection lazily."
+  "Disconnect the DB when no session buffer is open."
   (unless (decklet-db--session-buffers)
     (decklet-db--disconnect)))
 
@@ -236,7 +235,7 @@ Wrap one-shot calls outside a session in `decklet-with-db'."
 
 (defun decklet-db--update-card-meta (card-id card-meta)
   "Update CARD-ID's scheduling fields from CARD-META.
-The row's word, hint, back and tags are left alone."
+Other columns on the row are left unchanged."
   (sqlite-execute
    (decklet-db--ensure)
    "UPDATE cards

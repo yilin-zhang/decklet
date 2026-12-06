@@ -156,10 +156,10 @@ sortable.
 
 ## Lifecycle hooks
 
-Each hook passes a list of event plists. Batch add fires once with all cards;
-edit-mode bulk actions fire per card. Every event includes `:card-id` plus the
-keys below. Errors in subscribers are caught and logged as warnings. For UI
-hooks, see the [README](../README.md#hooks).
+Each hook passes a non-empty list of event plists, with one entry per affected
+card (batched operations deliver several events in one call). Every event
+includes `:card-id` plus the keys below. Errors in subscribers are caught and
+logged as warnings. For UI hooks, see the [README](../README.md#hooks).
 
 | Hook | Extra keys | Fires when |
 |---|---|---|
@@ -189,7 +189,8 @@ Notify review and edit buffers after updating your own sidecar with
   nil otherwise. Per-grade counters should subtract it.
 - Re-rating also drops later reviews of that card in the same session without
   firing an event. Rebuild from the review log for exact totals.
-- Plain undo and confirming with `n` do not fire the hook.
+- Plain undo, confirming an undone card, and skipping a card do not fire the
+  hook.
 
 ## Example: per-card image sidecar
 
@@ -253,9 +254,8 @@ The `cards` table holds one row per card (`card_id` is the primary key,
 ## Review Log
 
 `(decklet-review-log-file)` returns the path to the append-only JSONL log, one
-event per line. Ratings are appended before updating SQLite; if the database
-write fails, a `void` record cancels the entry so the log stays consistent
-with the database.
+event per line. Canceled or replaced ratings remain in the file and are retired
+by a later `void` record.
 
 | `kind` | Fields | Meaning |
 |---|---|---|
@@ -271,7 +271,5 @@ with the database.
 
 ## Testing and CI
 
-Run `./scripts/check-all.sh` to execute the full CI suite (parentheses,
-indentation, byte-compile with warnings as errors, checkdoc, package-lint, and
-ERT). Individual scripts live under `scripts/`, and `check-deps.sh` resolves
-`fsrs.el` from a local file, cache, or download.
+Run `./scripts/check-all.sh` to execute Decklet's full CI suite. Individual
+check scripts live under `scripts/`.

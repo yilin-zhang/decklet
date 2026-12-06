@@ -22,7 +22,7 @@ A relative name is resolved against `decklet-directory'."
   :group 'decklet-db)
 
 (defcustom decklet-backup-automatic t
-  "Whether to back up the database as review and edit sessions start and end.
+  "Whether to back up the database when Decklet sessions start and end.
 Set to nil to back up only by hand."
   :type 'boolean
   :group 'decklet-db)

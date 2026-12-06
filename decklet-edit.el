@@ -509,7 +509,7 @@ selection.  Otherwise, mark the card at point and move to the next line."
            (decklet-prompt-set-hint (decklet-edit--card-id-at-point))))
 
 (defun decklet-edit-show-card-back ()
-  "Show the card back for the card at point in a read-only popup."
+  "Open the card back popup for the card at point."
   (interactive nil decklet-edit-mode)
   (decklet-show-card-back
    (decklet-get-card-word (decklet-edit--card-id-at-point))))
@@ -601,8 +601,7 @@ Under the `archived' filter, the card is unarchived first."
           (kill-buffer buffer))))))
 
 (defun decklet-edit--on-kill-buffer ()
-  "Run edit session teardown when the edit buffer is killed.
-This runs for `decklet-edit-quit' and for a plain `kill-buffer' alike."
+  "Run edit session teardown when the edit buffer is killed."
   (unless (decklet-db--session-buffers (current-buffer))
     (decklet-card-back-release t))
   (decklet-run-hook-isolated 'decklet-edit-quit-hook))

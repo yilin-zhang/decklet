@@ -4,14 +4,10 @@
 
 ;;; Commentary:
 
-;; Append-only JSONL log of review events at `decklet-review-log-file'.
-;; A rating appends a "rated" record, re-rating after an undo appends a
-;; "void" record for the replaced rating, and renaming a card appends a
-;; "rename" record.  Deletes are not logged.  docs/extensions.md
-;; describes the record format.
-;;
-;; Core reads back today's ratings for the daily limits of
-;; `decklet-review-order'.
+;; Append-only JSONL log of review events ("rated", "void", and
+;; "rename") at `decklet-review-log-file', with helpers to append
+;; records and read recent unvoided ratings back.  See
+;; docs/extensions.md for the record format.
 
 ;;; Code:
 

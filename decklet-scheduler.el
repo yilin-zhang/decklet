@@ -60,7 +60,7 @@ Set to nil to disable relearning steps."
   :group 'decklet-scheduler)
 
 (cl-defstruct (decklet-card-meta)
-  ;; Scheduling metadata only.  Content fields (hint, back) live in the DB.
+  ;; Scheduling metadata only.  Other card fields live in the DB.
   (card-id nil)
   (added-date (decklet--now))
   (last-review nil)
