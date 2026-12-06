@@ -729,8 +729,6 @@ When in undo state, confirm the undone card and advance."
   "Clear review session state when the review buffer is killed."
   (decklet-review--reset-session)
   (decklet-review--reset-ui-state)
-  (unless (decklet-db--session-buffers (current-buffer))
-    (decklet-card-back-release t))
   (decklet-run-hook-isolated 'decklet-review-quit-hook))
 
 (defun decklet-review-quit ()

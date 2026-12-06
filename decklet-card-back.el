@@ -51,21 +51,26 @@
 Offer to save a modified buffer, and return nil if the user cancels."
   (if (not (buffer-modified-p))
       t
-    (if decklet-card-back--card-id
-        (pcase (read-char-choice
-                (format "Card back \"%s\" modified; (s)ave, (d)iscard, or (c)ancel? "
-                        (buffer-name))
-                '(?s ?d ?c))
-          (?s (decklet-save-card-back) t)
-          (?d (set-buffer-modified-p nil) t)
-          (?c nil))
-      (pcase (read-char-choice
-              (format "Deleted card back \"%s\" modified; (d)iscard or (c)ancel? "
-                      (buffer-name))
-              '(?d ?c))
-        (?d (set-buffer-modified-p nil) t)
-        (?c nil)))))
+    (pcase (read-char-choice
+            (format "Card back \"%s\" modified; (s)ave, (d)iscard, or (c)ancel? "
+                    (buffer-name))
+            '(?s ?d ?c))
+      (?s (decklet-save-card-back) t)
+      (?d (set-buffer-modified-p nil) t)
+      (?c nil))))
 (put 'decklet-card-back--kill-buffer-query 'permanent-local-hook t)
+
+(defun decklet-card-back-quit ()
+  "Close the card back window and kill its buffer."
+  (interactive nil decklet-card-back-mode)
+  (quit-window t))
+
+(defvar decklet-card-back-mode-map
+  (define-keymap
+    ;; Bind `q' only while read-only so editing falls through to the major mode.
+    "q" '(menu-item "" decklet-card-back-quit
+                    :filter (lambda (cmd) (when buffer-read-only cmd))))
+  "Keymap for `decklet-card-back-mode'.")
 
 (define-minor-mode decklet-card-back-mode
   "Minor mode for editing a Decklet card back in a popup."
@@ -82,20 +87,6 @@ Offer to save a modified buffer, and return nil if the user cancels."
     (remove-hook 'kill-buffer-query-functions
                  #'decklet-card-back--kill-buffer-query t)))
 (put 'decklet-card-back-mode 'permanent-local t)
-
-(defun decklet-card-back-release (&optional allow-modified)
-  "Close unmodified card back popups.
-Unless ALLOW-MODIFIED is non-nil, signal a `user-error' if any
-popup has unsaved edits."
-  (let ((popups (seq-filter (lambda (buffer)
-                              (buffer-local-value 'decklet-card-back-mode buffer))
-                            (buffer-list))))
-    (unless allow-modified
-      (when (seq-some #'buffer-modified-p popups)
-        (user-error "Save or discard the modified card backs first")))
-    (dolist (buffer popups)
-      (unless (buffer-modified-p buffer)
-        (kill-buffer buffer)))))
 
 (defun decklet-card-back--buffer-name (word)
   "Return the card back popup buffer name for WORD."
@@ -118,25 +109,7 @@ popup has unsaved edits."
            (decklet-card-back--buffer-name (plist-get event :new-word))
            t))))))
 
-(defun decklet-card-back--on-cards-deleted (events)
-  "Close unmodified popups for deleted cards in EVENTS, or detach modified ones."
-  (dolist (event events)
-    (when-let* ((buffer (decklet-card-back--find-buffer (plist-get event :card-id))))
-      (if (buffer-modified-p buffer)
-          (with-current-buffer buffer
-            (setq decklet-card-back--card-id nil)
-            ;; Detach DB saving so `C-x C-s' can write to a file and
-            ;; `save-some-buffers' does not fail on this buffer.
-            (kill-local-variable 'buffer-offer-save)
-            (remove-hook 'write-contents-functions #'decklet-save-card-back t)
-            (rename-buffer
-             (decklet-card-back--buffer-name
-              (concat (plist-get (plist-get event :card) :word) " [deleted]"))
-             t))
-        (kill-buffer buffer)))))
-
 (add-hook 'decklet-cards-renamed-functions #'decklet-card-back--on-cards-renamed)
-(add-hook 'decklet-cards-deleted-functions #'decklet-card-back--on-cards-deleted)
 
 (defun decklet-show-card-back (word)
   "Open the card back popup buffer for WORD."

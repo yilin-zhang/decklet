@@ -89,8 +89,8 @@ When LOG-BODY is `:omit', skip writing the review-log backup."
 
 (ert-deftest decklet-test-backup-restore-refuses-unsafe-states ()
   "Restore refuses and leaves the DB untouched across all unsafe states.
-Covers an open session buffer, a modified card back, a refusing
-pre-connect hook, and a backup missing its paired review log."
+Covers an open session buffer, a refusing pre-connect hook, and a
+backup missing its paired review log."
   ;; Open session buffer keeps the connection and DB intact.
   (decklet-test--with-temp-db
     (decklet-db--ensure)
@@ -101,18 +101,6 @@ pre-connect hook, and a backup missing its paired review log."
         (should-error (decklet-backup-test--run-restore) :type 'user-error)
         (should decklet-db--conn)
         (should (string= before (decklet-test--file-string (decklet-db-file)))))))
-  ;; Modified card back refuses before overwriting the DB.
-  (decklet-test--with-temp-db
-    (decklet-add-card "kept")
-    (decklet-db--disconnect)
-    (let ((before (decklet-test--file-string (decklet-db-file))))
-      (decklet-backup-test--seed-pair (decklet-backup--directory))
-      (decklet-test--with-temp-buffers (popup)
-        (with-current-buffer popup
-          (decklet-card-back-mode 1)
-          (insert "unsaved"))
-        (should-error (decklet-backup-test--run-restore) :type 'user-error))
-      (should (string= before (decklet-test--file-string (decklet-db-file))))))
   ;; Refusing pre-connect hook aborts before overwriting the DB.
   (decklet-test--with-temp-db
     (decklet-add-card "live-word")

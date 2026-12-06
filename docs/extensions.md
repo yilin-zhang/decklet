@@ -97,9 +97,6 @@ closes it afterward if no session buffer is open:
   after a one-shot `decklet-with-db`. Use it to release locks or drop caches.
   For long-lived helper processes, stop them on `decklet-review-quit-hook`,
   `decklet-edit-quit-hook`, or an idle timer.
-- `(decklet-card-back-release)` closes unmodified card-back popups, or signals
-  a `user-error` if any has unsaved edits. Call it before switching
-  `decklet-directory`.
 
 ### Faces
 

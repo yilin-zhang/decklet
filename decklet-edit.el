@@ -602,8 +602,6 @@ Under the `archived' filter, the card is unarchived first."
 
 (defun decklet-edit--on-kill-buffer ()
   "Run edit session teardown when the edit buffer is killed."
-  (unless (decklet-db--session-buffers (current-buffer))
-    (decklet-card-back-release t))
   (decklet-run-hook-isolated 'decklet-edit-quit-hook))
 
 (defun decklet-edit-quit ()

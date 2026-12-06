@@ -73,33 +73,24 @@ the buffer and its edit."
               (should (buffer-modified-p))))
         (decklet-test--force-kill buf)))))
 
-(ert-deftest decklet-test-card-back-delete-detaches-unsaved-draft ()
-  "Deleting a card kills clean popups, detaches modified drafts from future saves."
+(ert-deftest decklet-test-card-back-save-fails-after-card-deleted ()
+  "Saving a card back after its card is deleted signals `user-error'."
   (decklet-test--with-temp-db
     (let* ((id (plist-get (decklet-add-card "glow") :card-id))
-           (clean-id (plist-get (decklet-add-card "clean") :card-id))
            (buf (decklet-card-back-test--open "glow"))
-           (clean-buf (decklet-card-back-test--open "clean"))
            (reopened nil))
       (unwind-protect
           (progn
             (with-current-buffer buf
               (insert "draft"))
-            (decklet-delete-card clean-id)
-            (should-not (buffer-live-p clean-buf))
             (decklet-delete-card id)
-            (should (buffer-live-p buf))
             (let ((new-id (plist-get (decklet-add-card "glow") :card-id)))
               (setq reopened (decklet-card-back-test--open "glow"))
               (should-not (eq reopened buf))
-              ;; Detached drafts are skipped by `save-some-buffers' and do not
-              ;; write over a newly added card with the same word.
-              (save-some-buffers t)
-              (should-not (decklet-get-card-back new-id))
               (with-current-buffer buf
-                (should (string= "draft" (buffer-string))))))
+                (should-error (decklet-save-card-back) :type 'user-error))
+              (should-not (decklet-get-card-back new-id))))
         (decklet-test--force-kill buf)
-        (decklet-test--force-kill clean-buf)
         (decklet-test--force-kill reopened)))))
 
 (ert-deftest decklet-test-card-back-save-outside-session-closes-connection ()

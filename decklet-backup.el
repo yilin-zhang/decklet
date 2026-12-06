@@ -11,7 +11,6 @@
 (require 'decklet-core)
 (require 'decklet-db)
 (require 'decklet-review-log)
-(require 'decklet-card-back)
 
 ;; Backups
 
@@ -237,9 +236,6 @@ Meant for session start and quit hooks."
       (when (yes-or-no-p (format "Restore %s to %s? "
                                  (file-name-nondirectory backup-file)
                                  db-file))
-        ;; Refuse modified card backs and close unmodified ones so stale
-        ;; pre-restore text cannot be saved back over the restored DB.
-        (decklet-card-back-release)
         ;; Release the file before replacing it.
         (decklet-db--disconnect)
         (run-hooks 'decklet-db-pre-connect-hook)
