@@ -888,8 +888,8 @@ The original rating stays in the DB until the card is re-rated."
     (decklet-review--refresh-counter)
     (decklet-review--refresh-visible)))
 
-(defun decklet-review--on-queue-changed (&optional _events)
-  "Drop pending cards and sync counters when queue membership changes."
+(defun decklet-review--invalidate-queue (&optional _events)
+  "Drop pending cards and sync counters."
   (setq decklet-review--due-card-ids nil)
   (decklet-review--sync-counter))
 
@@ -900,26 +900,20 @@ The original rating stays in the DB until the card is re-rated."
                  events)
     (decklet-review--refresh-visible)))
 
-(defun decklet-review--on-field-updated (events)
-  "Sync queue on tag or added-date changes in EVENTS, or redraw if current."
-  (if (cl-some (lambda (ev) (memq (plist-get ev :field) '(tags added-date)))
-               events)
-      (decklet-review--on-queue-changed)
-    (decklet-review--redraw-if-current events)))
-
 (defun decklet-review--drop-session-cards (events)
   "Drop cards in EVENTS from review session state and sync counters."
   (let* ((ids (mapcar (lambda (event) (plist-get event :card-id)) events))
-         (current-dropped (memql decklet-current-card-id ids)))
+         (current-dropped (memql decklet-current-card-id ids))
+         (dropped-entry-p (lambda (entry)
+                            (memql (plist-get entry :card-id) ids))))
     (when current-dropped
       (decklet-review--cancel-hint-timer)
       (setq decklet-current-card-id nil))
-    (cl-flet ((keep (entries)
-                (seq-remove (lambda (entry) (memql (plist-get entry :card-id) ids))
-                            entries)))
-      (setq decklet-review--trail-past (keep decklet-review--trail-past)
-            decklet-review--trail-future (keep decklet-review--trail-future)))
-    (setq decklet-review--due-card-ids
+    (setq decklet-review--trail-past
+          (seq-remove dropped-entry-p decklet-review--trail-past)
+          decklet-review--trail-future
+          (seq-remove dropped-entry-p decklet-review--trail-future)
+          decklet-review--due-card-ids
           (seq-remove (lambda (id) (memql id ids))
                       decklet-review--due-card-ids))
     (if (and current-dropped (decklet-review--buffer))
@@ -928,20 +922,25 @@ The original rating stays in the DB until the card is re-rated."
           (decklet-review--advance))
       (decklet-review--sync-counter))))
 
-(defun decklet-review--on-external-rating (_events)
+(defun decklet-review--on-field-updated (events)
+  "Sync queue on tag or added-date changes in EVENTS, or redraw if current."
+  (if (cl-some (lambda (ev) (memq (plist-get ev :field) '(tags added-date)))
+               events)
+      (decklet-review--invalidate-queue)
+    (decklet-review--redraw-if-current events)))
+
+(defun decklet-review--on-cards-rated (_events)
   "Sync queue after ratings made outside the review UI."
   (unless decklet-review--grading
-    (decklet-review--on-queue-changed)))
+    (decklet-review--invalidate-queue)))
 
+(add-hook 'decklet-cards-added-functions #'decklet-review--invalidate-queue)
+(add-hook 'decklet-cards-unarchived-functions #'decklet-review--invalidate-queue)
 (add-hook 'decklet-cards-renamed-functions #'decklet-review--redraw-if-current)
+(add-hook 'decklet-cards-deleted-functions #'decklet-review--drop-session-cards)
+(add-hook 'decklet-cards-archived-functions #'decklet-review--drop-session-cards)
 (add-hook 'decklet-cards-field-updated-functions #'decklet-review--on-field-updated)
-(dolist (hook '(decklet-cards-deleted-functions
-                decklet-cards-archived-functions))
-  (add-hook hook #'decklet-review--drop-session-cards))
-(add-hook 'decklet-cards-rated-functions #'decklet-review--on-external-rating)
-(dolist (hook '(decklet-cards-added-functions
-                decklet-cards-unarchived-functions))
-  (add-hook hook #'decklet-review--on-queue-changed))
+(add-hook 'decklet-cards-rated-functions #'decklet-review--on-cards-rated)
 
 (defvar decklet-review-mode-map
   (define-keymap
