@@ -120,10 +120,8 @@ Text is normalized when written, so it is taken as stored."
   "Return non-nil when a Decklet session buffer or DB connection is live."
   (and (or decklet-db--conn (decklet-db--session-buffers)) t))
 
-(defun decklet-db--acquire-session-buffer ()
-  "Mark the current buffer as holding the Decklet session.
-The connection stays open while a session buffer lives, and closes
-when the last one is killed."
+(defun decklet-register-session-buffer ()
+  "Register the current buffer as a Decklet session buffer."
   (setq-local decklet-db--session-buffer t)
   (add-hook 'kill-buffer-hook #'decklet-db--on-session-buffer-killed nil t))
 
@@ -411,7 +409,7 @@ never reviewed."
   (decklet-with-db
     (decklet-db--ensure)
     (sqlite-mode-open-file (decklet-db-file))
-    (decklet-db--acquire-session-buffer)))
+    (decklet-register-session-buffer)))
 
 (provide 'decklet-db)
 ;;; decklet-db.el ends here

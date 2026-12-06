@@ -29,7 +29,7 @@ An open card-back popup does not keep it open."
     (decklet-db--ensure)
     (decklet-test--with-temp-buffers (first second popup)
       (dolist (buf (list first second))
-        (with-current-buffer buf (decklet-db--acquire-session-buffer)))
+        (with-current-buffer buf (decklet-register-session-buffer)))
       (with-current-buffer popup (decklet-card-back-mode 1))
       (kill-buffer first)
       (should decklet-db--conn)
@@ -45,7 +45,7 @@ the pre-disconnect hook exactly once."
     (decklet-db--ensure)
     (decklet-test--with-temp-buffers (plain stubborn)
       (dolist (buf (list plain stubborn))
-        (with-current-buffer buf (decklet-db--acquire-session-buffer)))
+        (with-current-buffer buf (decklet-register-session-buffer)))
       (with-current-buffer stubborn
         (add-hook 'kill-buffer-query-functions #'ignore nil t))
       (let* ((hook-count 0)
@@ -111,7 +111,7 @@ disconnects when the body signals an error."
     (should-not decklet-db--conn)
     ;; A live session buffer keeps the connection open across `decklet-with-db'.
     (decklet-test--with-temp-buffers (session)
-      (with-current-buffer session (decklet-db--acquire-session-buffer))
+      (with-current-buffer session (decklet-register-session-buffer))
       (decklet-with-db
         (decklet-db--ensure))
       (should (decklet-session-active-p))

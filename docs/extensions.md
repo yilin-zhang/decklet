@@ -85,6 +85,12 @@ closes it afterward if no session buffer is open:
     (decklet-get-card-hint card-id)))
 ```
 
+- `(decklet-register-session-buffer)` marks the current buffer as a session
+  buffer. While it lives, the DB connection stays open,
+  `decklet-session-active-p` returns non-nil, and `decklet-disconnect` will
+  kill it. Use this for long-lived interactive deck views. Keep read-only or
+  occasional views on `decklet-with-db` so they do not keep the DB connection
+  open while idle.
 - `decklet-db-pre-connect-hook` runs before opening a connection. Signal an
   error (usually `user-error`) to block access.
 - `decklet-db-pre-disconnect-hook` runs before closing a connection, including

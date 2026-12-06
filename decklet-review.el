@@ -964,7 +964,7 @@ The original rating stays in the DB until the card is re-rated."
 (define-derived-mode decklet-review-mode special-mode "Decklet-Review"
   "Major mode for reviewing vocabulary with FSRS algorithm."
   :interactive nil
-  (decklet-db--acquire-session-buffer)
+  (decklet-register-session-buffer)
   (setq decklet-review--queue-function decklet-review-queue-function)
   (buffer-disable-undo)
   (when decklet-review-hide-cursor

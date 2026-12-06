@@ -675,7 +675,7 @@ Accepts any hook signature; arguments are ignored."
 (define-derived-mode decklet-edit-mode tabulated-list-mode "Decklet-Edit"
   "Major mode for listing and editing Decklet cards."
   :interactive nil
-  (decklet-db--acquire-session-buffer)
+  (decklet-register-session-buffer)
   (setq decklet-edit--marked (make-hash-table :test 'eql))
   (setq tabulated-list-format (decklet-edit--tabulated-list-format))
   (setq tabulated-list-entries #'decklet-edit--entries)

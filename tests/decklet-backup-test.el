@@ -97,7 +97,7 @@ pre-connect hook, and a backup missing its paired review log."
     (let ((before (decklet-test--file-string (decklet-db-file))))
       (decklet-backup-test--seed-pair (decklet-backup--directory))
       (decklet-test--with-temp-buffers (buf)
-        (with-current-buffer buf (decklet-db--acquire-session-buffer))
+        (with-current-buffer buf (decklet-register-session-buffer))
         (should-error (decklet-backup-test--run-restore) :type 'user-error)
         (should decklet-db--conn)
         (should (string= before (decklet-test--file-string (decklet-db-file)))))))
