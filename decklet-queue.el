@@ -18,6 +18,8 @@
 (require 'decklet-db)
 (require 'decklet-review-log)
 
+;; Cache
+
 (defvar decklet-queue--cache nil
   "Inputs and result of the most recent `decklet-queue--build'.")
 
@@ -27,10 +29,11 @@
 
 (add-hook 'decklet-db-pre-disconnect-hook #'decklet-queue--clear-cache)
 
-(defun decklet-queue--shuffle (lst)
-  "Return a new randomly shuffled copy of LST.
-Fisher-Yates; Emacs has no built-in shuffle."
-  (let* ((vec (vconcat lst))
+;; List ordering and placement
+
+(defun decklet-queue--shuffle (items)
+  "Return a randomly shuffled copy of ITEMS."
+  (let* ((vec (vconcat items))
          (len (length vec)))
     (dotimes (i len)
       (let* ((j (+ i (random (- len i))))
@@ -39,132 +42,117 @@ Fisher-Yates; Emacs has no built-in shuffle."
         (aset vec j tmp)))
     (append vec nil)))
 
-(defun decklet-queue--interleave-evenly (base items)
-  "Return a new list with ITEMS distributed evenly through BASE.
-ITEMS are placed at half-stride offsets, so the result never starts
-with an element of ITEMS unless BASE is empty, and never ends with
-a run of them.  Order within BASE and within ITEMS is preserved."
-  (let ((n-base (length base))
-        (n-items (length items)))
-    (cond
-     ((null items) (copy-sequence base))
-     ((null base) (copy-sequence items))
-     (t
-      (let* ((total (+ n-base n-items))
-             (stride (/ (float total) n-items))
-             (rest base)
-             (pending items)
-             ;; Half-stride offset keeps the first slot for BASE.
-             (slot (round (/ stride 2.0)))
-             (placed 1)
-             (result nil))
-        (dotimes (i total)
-          (cond
-           ((and pending (= i slot))
-            (push (pop pending) result)
-            (setq slot (round (+ (* stride placed) (/ stride 2.0)))
-                  placed (1+ placed)))
-           (rest (push (pop rest) result))
-           (pending (push (pop pending) result))))
-        (nreverse result))))))
-
-(defun decklet-queue--compile-filter (filter)
-  "Compile review FILTER into a predicate on a card's state and tags.
-The predicate takes an FSRS state keyword and a list of tag strings."
-  (pcase filter
-    (`(state . ,(and states (pred consp) (pred proper-list-p)))
-     (dolist (state states)
-       (unless (memq state '(:new :learning :relearning :review))
-         (error "Invalid review state: %S" state)))
-     (lambda (state _tags) (memq state states)))
-    (`(tag ,(and name (pred stringp)))
-     (decklet-normalize-tags (list name))
-     (lambda (_state tags) (member name tags)))
-    (`(not ,inner)
-     (let ((match (decklet-queue--compile-filter inner)))
-       (lambda (state tags) (not (funcall match state tags)))))
-    (`(,(and op (or 'and 'or)) . ,(and parts (pred consp) (pred proper-list-p)))
-     (let ((matches (mapcar #'decklet-queue--compile-filter parts))
-           (combine (if (eq op 'and) #'cl-every #'cl-some)))
-       (lambda (state tags)
-         (funcall combine (lambda (match) (funcall match state tags)) matches))))
-    (_ (error "Invalid review filter: %S" filter))))
-
 (defun decklet-queue--sort (items field direction)
-  "Return ITEMS sorted by FIELD in DIRECTION, `:asc' or `:desc'.
-Ties keep card-id order in the same direction.  An item without a
-value for FIELD counts as smallest."
-  (let ((less (lambda (a b)
-                (let ((x (plist-get a field))
-                      (y (plist-get b field)))
-                  (cond ((equal x y) (< (plist-get a :card-id)
-                                        (plist-get b :card-id)))
-                        ((null x) t)
-                        ((null y) nil)
-                        ((numberp x) (< x y))
-                        (t (string< x y)))))))
+  "Return ITEMS sorted by FIELD in DIRECTION (:asc or :desc).
+Missing values sort smallest.  Ties break by :card-id."
+  (let ((less-p (lambda (a b)
+                  (let ((val-a (plist-get a field))
+                        (val-b (plist-get b field)))
+                    (cond ((equal val-a val-b)
+                           (< (plist-get a :card-id) (plist-get b :card-id)))
+                          ((null val-a) t)
+                          ((null val-b) nil)
+                          ((numberp val-a) (< val-a val-b))
+                          (t (string< val-a val-b)))))))
     (sort (copy-sequence items)
           (if (eq direction :asc)
-              less
-            (lambda (a b) (funcall less b a))))))
+              less-p
+            (lambda (a b) (funcall less-p b a))))))
 
-(defun decklet-queue--compile-group (group)
-  "Compile review GROUP plist into a compiled group plist."
-  (unless (plistp group)
-    (error "Invalid review group: %S" group))
-  (let ((seen nil))
-    (cl-loop for (key _val) on group by #'cddr
-             do (unless (memq key '(:filter :order :limit :spread))
-                  (error "Unknown review group key: %S" key))
-             (when (memq key seen)
-               (error "Duplicate review group key: %S" key))
-             (push key seen)))
-  (unless (plist-member group :filter)
-    (error "Review group is missing :filter: %S" group))
-  (let* ((filter (plist-get group :filter))
-         (order (plist-get group :order))
-         (limit (plist-get group :limit))
-         (spread (plist-get group :spread))
-         (order-fn
-          (pcase order
-            ('nil #'identity)
-            (:shuffle #'decklet-queue--shuffle)
-            (`(,(and field (or :due :added :last-review :stability :difficulty))
-               ,(and dir (or :asc :desc)))
-             (lambda (items) (decklet-queue--sort items field dir)))
-            (_ (error "Invalid review :order: %S" order)))))
-    (unless (or (null limit) (natnump limit))
-      (error "Invalid review :limit: %S" limit))
-    (unless (booleanp spread)
-      (error "Invalid review :spread: %S" spread))
-    (list :match (decklet-queue--compile-filter filter)
-          :order order-fn
-          :limit limit
-          :spread spread)))
+(defun decklet-queue--interleave-evenly (base items)
+  "Distribute ITEMS evenly through BASE, preserving relative order.
+ITEMS land at half-stride offsets, away from both ends when BASE is non-empty."
+  (cond
+   ((null items) (copy-sequence base))
+   ((null base) (copy-sequence items))
+   (t
+    (let* ((total (+ (length base) (length items)))
+           (stride (/ (float total) (length items)))
+           (placed 0)
+           (result nil))
+      (dotimes (i total)
+        ;; Half-stride offset keeps the first slot for BASE.
+        (let ((slot (round (* (+ placed 0.5) stride))))
+          (if (and items (or (null base) (= i slot)))
+              (progn
+                (push (pop items) result)
+                (setq placed (1+ placed)))
+            (push (pop base) result))))
+      (nreverse result)))))
 
-(defun decklet-queue--compile-order (order)
-  "Compile review ORDER into a list of group plists, or signal an error."
-  (unless (proper-list-p order)
-    (error "Invalid review order: %S" order))
-  (mapcar #'decklet-queue--compile-group order))
+;; Rule validation and matching
+
+(defun decklet-queue--validate-filter (filter)
+  "Signal an error if review FILTER is malformed."
+  (pcase filter
+    (`(state . ,states)
+     (unless (and states
+                  (cl-every (lambda (state)
+                              (memq state '(:new :learning :relearning :review)))
+                            states))
+       (error "Invalid review filter: %S" filter)))
+    (`(tag ,name)
+     (unless (stringp name)
+       (error "Invalid review filter: %S" filter))
+     (decklet-normalize-tags (list name)))
+    (`(not ,inner)
+     (decklet-queue--validate-filter inner))
+    (`(,(or 'and 'or) . ,subfilters)
+     (unless subfilters
+       (error "Invalid review filter: %S" filter))
+     (mapc #'decklet-queue--validate-filter subfilters))
+    (_ (error "Invalid review filter: %S" filter))))
+
+(defun decklet-queue--validate-order (groups)
+  "Signal an error if review GROUPS is malformed."
+  (dolist (group groups)
+    ;; `&key' rejects unknown keys and odd plists, and `filter-p' checks :filter.
+    (cl-destructuring-bind (&key (filter nil filter-p) order limit spread) group
+      (ignore spread)
+      (unless filter-p
+        (error "Review group is missing :filter: %S" group))
+      (decklet-queue--validate-filter filter)
+      (pcase order
+        ((or 'nil :shuffle))
+        (`(,field ,direction)
+         (unless (and (memq field '(:due :added :last-review
+                                         :stability :difficulty))
+                      (memq direction '(:asc :desc)))
+           (error "Invalid review :order: %S" order)))
+        (_ (error "Invalid review :order: %S" order)))
+      (unless (or (null limit) (natnump limit))
+        (error "Invalid review :limit: %S" limit)))))
+
+(defun decklet-queue--match-filter (filter state tags)
+  "Return non-nil when FILTER matches a card's STATE and TAGS."
+  (pcase filter
+    (`(state . ,states) (memq state states))
+    (`(tag ,name) (member name tags))
+    (`(not ,inner) (not (decklet-queue--match-filter inner state tags)))
+    (`(and . ,subfilters)
+     (cl-every (lambda (subfilter)
+                 (decklet-queue--match-filter subfilter state tags))
+               subfilters))
+    (`(or . ,subfilters)
+     (cl-some (lambda (subfilter)
+                (decklet-queue--match-filter subfilter state tags))
+              subfilters))))
 
 (defcustom decklet-review-order
   '((:filter (state :learning :relearning) :order (:due :asc))
     (:filter (state :review) :order :shuffle)
     (:filter (state :new) :order (:added :desc)))
   "Rules for selecting and placing due cards.
-Each entry is a plist with:
-  `:filter'  required filter selecting cards: (state STATE...) with
-             STATE in (:new :learning :relearning :review), (tag NAME),
-             or (and ...), (or ...), (not ...) of filters.  A due card
-             belongs to the first matching group.
-  `:order'   optional ordering: `:shuffle', or (FIELD DIRECTION) where
-             FIELD is :due, :added, :last-review, :stability or
-             :difficulty and DIRECTION is :asc or :desc.
-  `:limit'   optional daily cap N; keeps N cards minus those the group
-             handed out today (0 pauses the group).
-  `:spread'  when non-nil, interleave the group evenly into the queue
-             built so far; otherwise append.
+Each entry is a plist with keys:
+  :filter  required filter expression, built from (state STATE...) with
+           STATE in (:new :learning :relearning :review), (tag NAME),
+           (and ...), (or ...), and (not ...).  A due card belongs to
+           the first matching group.
+  :order   optional ordering, either :shuffle or (FIELD DIRECTION) where
+           FIELD is :due, :added, :last-review, :stability or
+           :difficulty and DIRECTION is :asc or :desc.
+  :limit   optional daily cap N, minus cards handed out today (0 pauses).
+  :spread  when non-nil, interleave evenly into the queue built so far.
 
 See docs/customization.md for examples."
   :type '(repeat
@@ -182,88 +170,110 @@ See docs/customization.md for examples."
                   (:limit (choice (const :tag "Unlimited" nil) natnum))
                   (:spread boolean))))
   :set (lambda (symbol value)
-         (decklet-queue--compile-order value)
+         (decklet-queue--validate-order value)
          (set-default symbol value))
   :group 'decklet-review)
 
-(defun decklet-queue--bucket (groups tags-by-card items state-fn id-fn)
-  "Partition ITEMS into one list per group in GROUPS.
-STATE-FN and ID-FN extract an item's state and card id; TAGS-BY-CARD
-maps card ids to tag lists, or is nil when no group checks tags."
-  (let ((buckets (make-vector (length groups) nil)))
-    (dolist (item items)
-      (let* ((state (funcall state-fn item))
-             (card-id (funcall id-fn item))
-             ;; Deleted cards have no tags, so only untagged filters match.
-             (tags (and tags-by-card (gethash card-id tags-by-card)))
-             (index (cl-position-if
-                     (lambda (group)
-                       (funcall (plist-get group :match) state tags))
-                     groups)))
-        (when index
-          (push item (aref buckets index)))))
-    (mapcar #'nreverse buckets)))
+;; Queue building
+
+(defun decklet-queue--find-group (groups tag-map card-id state)
+  "Return the index of the first group in GROUPS matching CARD-ID and STATE.
+TAG-MAP maps card ids to tag lists, or nil."
+  ;; Deleted cards have no tags, so only untagged filters match.
+  (let ((tags (and tag-map (gethash card-id tag-map))))
+    (cl-position-if (lambda (group)
+                      (decklet-queue--match-filter
+                       (plist-get group :filter) state tags))
+                    groups)))
+
+(defun decklet-queue--partition-due (groups tag-map due-cards)
+  "Partition DUE-CARDS into one list per group in GROUPS, using TAG-MAP."
+  (let ((cards-by-group (make-vector (length groups) nil)))
+    (dolist (card due-cards)
+      (when-let* ((group-idx (decklet-queue--find-group
+                              groups tag-map
+                              (plist-get card :card-id)
+                              (plist-get card :effective-state))))
+        (push card (aref cards-by-group group-idx))))
+    (mapcar #'nreverse cards-by-group)))
+
+(defun decklet-queue--count-used (groups tag-map ratings)
+  "Count distinct cards in RATINGS per group in GROUPS, using TAG-MAP."
+  (let ((card-ids-by-group (make-vector (length groups) nil)))
+    (dolist (rating ratings)
+      ;; Route each rating by the card's state before that rating happened.
+      (let* ((card-id (plist-get rating :card_id))
+             (pre-state (decklet--normalize-fsrs-state
+                         (plist-get rating :pre_effective_state)))
+             (group-idx (decklet-queue--find-group
+                         groups tag-map card-id pre-state)))
+        ;; Count each card at most once per group, even if rated several times.
+        (when group-idx
+          (cl-pushnew card-id (aref card-ids-by-group group-idx) :test #'eql))))
+    (mapcar #'length card-ids-by-group)))
+
+(defun decklet-queue--merge-groups (groups due-cards-by-group used-counts-by-group)
+  "Order, cap, and merge DUE-CARDS-BY-GROUP into one queue.
+Uses GROUPS for rules and USED-COUNTS-BY-GROUP for daily caps.
+Return a plist with :queue and :limited."
+  (let ((queue nil)
+        (limited nil))
+    (cl-loop
+     for group in groups
+     for group-cards in due-cards-by-group
+     for used-count in used-counts-by-group
+     do (let* ((order (plist-get group :order))
+               (limit (plist-get group :limit))
+               (spread (plist-get group :spread))
+               ;; 1. Order the group's due cards.
+               (ordered-cards
+                (pcase order
+                  ('nil group-cards)
+                  (:shuffle (decklet-queue--shuffle group-cards))
+                  (`(,field ,direction)
+                   (decklet-queue--sort group-cards field direction))))
+               ;; 2. Apply the daily cap, minus cards already served today.
+               (picked-cards
+                (if limit
+                    (seq-take ordered-cards (max 0 (- limit used-count)))
+                  ordered-cards)))
+          (when (< (length picked-cards) (length group-cards))
+            (setq limited t))
+          ;; 3. Place into the queue so far (interleave or append).
+          (setq queue (if spread
+                          (decklet-queue--interleave-evenly queue picked-cards)
+                        (append queue picked-cards)))))
+    (list :queue queue :limited limited)))
 
 (defun decklet-queue--build (&optional time)
-  "Build the review queue for TIME.
-Return a plist with :due (all due cards), :queue (the ordered queue),
-and :limited (non-nil when a daily limit held cards back).  Current
-tags assign both due cards and today's ratings to groups.  Unchanged
-inputs reuse the cached queue to avoid reshuffling."
+  "Build the review queue for TIME, reusing the cache when inputs match.
+Return a plist with keys:
+  :due      all due cards
+  :queue    ordered cards offered by `decklet-review-order'
+  :limited  non-nil when a daily limit held cards back"
+  (decklet-queue--validate-order decklet-review-order)
   (let* ((now (or time (current-time)))
          (day-start (decklet-day-start-time now))
-         ;; ((:card-id 7 :effective-state :new :added "..." ...) ...)
          (due-cards (decklet-db--due-items now))
-         ;; ((:kind "rated" :card_id 7 :pre_effective_state "new" ...) ...)
          (ratings-today (decklet-review-log--ratings-since day-start))
-         ;; ((:match FILTER-FN :order ORDER-FN :limit N :spread BOOL) ...)
-         (groups (decklet-queue--compile-order decklet-review-order))
-         ;; #s(hash-table data (7 ("botany") 8 nil ...)), or nil if no rule checks tags
-         (tags-by-card
-          (when (memq 'tag (flatten-tree
-                            (mapcar (lambda (g) (plist-get g :filter))
-                                    decklet-review-order)))
-            (decklet-db--tag-map)))
-         ;; One list of DUE-CARDS per group, in group order.
-         (due-by-group
-          (decklet-queue--bucket
-           groups tags-by-card due-cards
-           (lambda (c) (plist-get c :effective-state))
-           (lambda (c) (plist-get c :card-id))))
-         ;; Distinct cards each group handed out today, in group order.
-         (used-by-group
-          (mapcar (lambda (ratings)
-                    (length (seq-uniq (mapcar (lambda (r) (plist-get r :card_id))
-                                              ratings))))
-                  (decklet-queue--bucket
-                   groups tags-by-card ratings-today
-                   (lambda (r) (decklet--normalize-fsrs-state
-                                (plist-get r :pre_effective_state)))
-                   (lambda (r) (plist-get r :card_id)))))
-         ;; (DAY-START ORDER DUE-BY-GROUP USED-BY-GROUP), the cache key
-         (inputs (list day-start (copy-tree decklet-review-order)
-                       due-by-group used-by-group)))
-    (unless (equal inputs (car decklet-queue--cache))
-      ;; Order, cap, then append or interleave each group into the queue.
-      (let ((queue nil)
-            (limited nil))
-        (cl-loop
-         for group in groups
-         for cards in due-by-group
-         for used in used-by-group
-         do (let* ((ordered (funcall (plist-get group :order) cards))
-                   (limit (plist-get group :limit))
-                   (picked (if limit
-                               (seq-take ordered (max 0 (- limit used)))
-                             ordered)))
-              (when (< (length picked) (length cards))
-                (setq limited t))
-              (setq queue (if (plist-get group :spread)
-                              (decklet-queue--interleave-evenly queue picked)
-                            (append queue picked)))))
-        (setq decklet-queue--cache
-              (cons inputs (list :queue queue :limited limited)))))
+         ;; Only query the tag table when a rule actually filters by tag.
+         (tag-map (when (memq 'tag (flatten-tree decklet-review-order))
+                    (decklet-db--tag-map)))
+         (due-cards-by-group (decklet-queue--partition-due
+                              decklet-review-order tag-map due-cards))
+         (used-counts-by-group (decklet-queue--count-used
+                                decklet-review-order tag-map ratings-today))
+         (cache-key (list day-start (copy-tree decklet-review-order)
+                          due-cards-by-group used-counts-by-group)))
+    (unless (equal cache-key (car decklet-queue--cache))
+      (setq decklet-queue--cache
+            (cons cache-key (decklet-queue--merge-groups
+                             decklet-review-order
+                             due-cards-by-group
+                             used-counts-by-group))))
     `(:due ,due-cards ,@(cdr decklet-queue--cache))))
+
+;; Public API and counters
 
 (defun decklet-queue-due-card-ids ()
   "Return card ids due for review according to `decklet-review-order'."
@@ -272,25 +282,29 @@ inputs reuse the cached queue to avoid reshuffling."
 
 (defun decklet-queue--counts ()
   "Return the review counter plist.
-`:due-review', `:due-learning' and `:new' count the cards due today.
-Their `-remaining' companions count what the queue still hands out,
-and `:limited' is non-nil when a daily limit holds cards back."
+Keys:
+  :reviewed  cards rated today
+  :due-review, :due-learning, :new
+             due cards in each state
+  :due-review-remaining, :due-learning-remaining, :new-remaining
+             cards still offered by the queue
+  :limited   non-nil when a daily limit held cards back"
   (let* ((now (current-time))
-         (built (decklet-queue--build now)))
-    (cl-flet ((count (key &rest states)
+         (queue-data (decklet-queue--build now)))
+    (cl-flet ((count-in (key &rest states)
                 (cl-count-if (lambda (card)
                                (memq (plist-get card :effective-state) states))
-                             (plist-get built key))))
+                             (plist-get queue-data key))))
       (list :reviewed (decklet-db--reviewed-count
                        (decklet-day-start-time now)
                        (decklet--next-day-start-time now))
-            :due-review (count :due :review)
-            :due-learning (count :due :learning :relearning)
-            :new (count :due :new)
-            :due-review-remaining (count :queue :review)
-            :due-learning-remaining (count :queue :learning :relearning)
-            :new-remaining (count :queue :new)
-            :limited (plist-get built :limited)))))
+            :due-review (count-in :due :review)
+            :due-learning (count-in :due :learning :relearning)
+            :new (count-in :due :new)
+            :due-review-remaining (count-in :queue :review)
+            :due-learning-remaining (count-in :queue :learning :relearning)
+            :new-remaining (count-in :queue :new)
+            :limited (plist-get queue-data :limited)))))
 
 (provide 'decklet-queue)
 ;;; decklet-queue.el ends here

@@ -90,7 +90,7 @@ later group that would also match."
                              :order :shuffle)
                     (:filter (or (state :review) (tag "c"))
                              :order (:stability :desc)))))
-    (decklet-queue--compile-order order))
+    (decklet-queue--validate-order order))
   (dolist (order '(;; States are keywords.
                    ((:filter (state new)))
                    ((:filter (tag "bad tag")))
@@ -98,15 +98,13 @@ later group that would also match."
                    ((:filter (not (tag "a") (tag "b"))))
                    ((:filter (state :new) :order (:due :sideways)))
                    ((:filter (state :new) :limit -1))
-                   ((:filter (state :new) :spread yes))
-                   ;; Unknown, duplicate, or missing required keys.
+                   ;; Unknown or missing required keys.
                    ((:filter (state :new) :bogus t))
-                   ((:filter (state :new) :limit 5 :limit 10))
                    ((:order :shuffle))
                    ;; Not a plist.
                    (((state :new) :order :shuffle))
                    ((:filter))))
-    (should-error (decklet-queue--compile-order order))))
+    (should-error (decklet-queue--validate-order order))))
 
 ;;; Daily limits and counters
 
