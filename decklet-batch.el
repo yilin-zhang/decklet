@@ -53,7 +53,7 @@ Receives a list of added words.")
 
 (define-derived-mode decklet-batch-add-mode text-mode "Decklet-Batch"
   "Major mode for editing batch word entries.
-Word lines are emphasized; only the hint prefix is subdued."
+Word lines are emphasized, and only the hint prefix is subdued."
   :interactive nil
   ;; A `#' is special only at the start of a line, where it marks a hint.
   ;; The comment variables are set by hand, because `#' comment syntax
@@ -68,32 +68,32 @@ Word lines are emphasized; only the hint prefix is subdued."
   "Parse the batch buffer into plists of :word, :hint, and :tags.
 The Commentary describes the line format.  Signal a `user-error' on a
 malformed line."
-  (let ((cards nil) (current nil))
+  (let ((cards nil) (current-card nil))
     ;; Respect any active narrowing so users can import just that region.
     (dolist (line (split-string (buffer-string) "\n" t "[ \t\r]+"))
       (cond
        ((string-prefix-p "#" line)
-        (unless current (user-error "Hint line must follow a word: %s" line))
+        (unless current-card (user-error "Hint line must follow a word: %s" line))
         (let ((hint (string-trim (substring line 1))))
           (unless (string-empty-p hint)
-            (plist-put current :hint
-                       (if (plist-get current :hint)
-                           (concat (plist-get current :hint) "\n" hint)
+            (plist-put current-card :hint
+                       (if (plist-get current-card :hint)
+                           (concat (plist-get current-card :hint) "\n" hint)
                          hint)))))
        ((string-prefix-p ":" line)
-        (unless current (user-error "Tag line must follow a word: %s" line))
+        (unless current-card (user-error "Tag line must follow a word: %s" line))
         (let ((tags (mapcar
                      (lambda (token)
                        (unless (and (string-prefix-p ":" token) (> (length token) 1))
                          (user-error "Expected :tag token, got: %s" token))
                        (substring token 1))
                      (split-string line "[[:space:]]+" t))))
-          (plist-put current :tags
-                     (decklet-normalize-tags (append (plist-get current :tags) tags)))))
+          (plist-put current-card :tags
+                     (decklet-normalize-tags (append (plist-get current-card :tags) tags)))))
        (t
-        (when current (push current cards))
-        (setq current (list :word line :hint nil)))))
-    (when current (push current cards))
+        (when current-card (push current-card cards))
+        (setq current-card (list :word line :hint nil)))))
+    (when current-card (push current-card cards))
     (nreverse cards)))
 
 (defun decklet-batch--close-buffer (buffer)
@@ -113,9 +113,9 @@ Each lifecycle hook fires once with the events of the whole batch."
     (decklet-with-db
       (let* ((cards (decklet-batch--collect-cards))
              (conn (decklet-db--ensure))
-             (added 0)
-             (refreshed 0)
-             (exists 0))
+             (added-count 0)
+             (refreshed-count 0)
+             (existing-count 0))
         (decklet-with-batched-events
           (with-sqlite-transaction conn
             (dolist (card cards)
@@ -124,9 +124,9 @@ Each lifecycle hook fires once with the events of the whole batch."
                      (result (decklet-add-card word))
                      (card-id (plist-get result :card-id)))
                 (pcase (plist-get result :status)
-                  ('added     (cl-incf added))
-                  ('refreshed (cl-incf refreshed))
-                  ('exists    (cl-incf exists)))
+                  ('added     (cl-incf added-count))
+                  ('refreshed (cl-incf refreshed-count))
+                  ('exists    (cl-incf existing-count)))
                 ;; Fill hint only when the card has none yet, so re-importing
                 ;; does not overwrite a hand-written hint.
                 (when (and hint (null (decklet-get-card-hint card-id)))
@@ -144,7 +144,7 @@ Each lifecycle hook fires once with the events of the whole batch."
           (funcall decklet-batch--on-confirm
                    (mapcar (lambda (card) (plist-get card :word)) cards)))
         (message "Imported %d: %d added, %d refreshed, %d already existed%s"
-                 (length cards) added refreshed exists
+                 (length cards) added-count refreshed-count existing-count
                  (if done "" " (remaining entries kept)"))))
     (when done
       (decklet-batch--close-buffer batch-buffer))))

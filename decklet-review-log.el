@@ -22,8 +22,7 @@
 
 (defun decklet-review-log-file ()
   "Return the path to the Decklet review log JSONL file.
-Ratings, voids and renames are appended to this file.  Consumers should
-treat the file as append-only and parse it one JSON object per line."
+See docs/extensions.md for the record format."
   (expand-file-name "review-log.jsonl" decklet-directory))
 
 (defvar decklet-review-log--last-record-id nil
@@ -31,9 +30,9 @@ treat the file as append-only and parse it one JSON object per line."
 
 (defun decklet-review-log--mint-record-id ()
   "Return the next monotonic review log record id."
-  (let ((now (truncate (* (float-time) 1e6))))
+  (let ((now-us (truncate (* (float-time) 1e6))))
     (setq decklet-review-log--last-record-id
-          (max (1+ (or decklet-review-log--last-record-id 0)) now))))
+          (max (1+ (or decklet-review-log--last-record-id 0)) now-us))))
 
 ;; Low-level writer
 
@@ -76,13 +75,13 @@ Return non-nil on success and nil on failure."
   "Append a rated event to the review log and return its record id.
 WORD and CARD-ID identify the card, GRADE is 1-4, and OLD-META and
 NEW-META are the card meta before and after the rating."
-  (let* ((now-str (decklet-card-meta-last-review new-meta))
+  (let* ((review-ts (decklet-card-meta-last-review new-meta))
          (record-id (decklet-review-log--mint-record-id))
-         (last-review (decklet-card-meta-last-review old-meta))
+         (prev-review-ts (decklet-card-meta-last-review old-meta))
          (record (list :kind "rated"
                        :id record-id
                        :card_id card-id
-                       :t now-str
+                       :t review-ts
                        :word word
                        :grade grade
                        :pre_state (decklet-fsrs-state-string
@@ -97,17 +96,15 @@ NEW-META are the card meta before and after the rating."
                        :post_stability (decklet-card-meta-stability new-meta)
                        :post_difficulty (decklet-card-meta-difficulty new-meta)
                        :elapsed_days
-                       (if last-review
-                           (/ (decklet--timestamp-difference now-str last-review)
+                       (if prev-review-ts
+                           (/ (decklet--timestamp-difference review-ts prev-review-ts)
                               86400.0)
                          0.0))))
     (decklet-review-log--append-line record)
     record-id))
 
 (defun decklet-review-log-append-void (voided-record-id)
-  "Append a void event that nullifies VOIDED-RECORD-ID.
-Consumers skip any rated record whose `id' appears as a void's
-`voids' field."
+  "Append a void event that nullifies VOIDED-RECORD-ID."
   (decklet-review-log--append-line-best-effort
    (list :kind "void"
          :voids voided-record-id
@@ -133,22 +130,12 @@ Consumers skip any rated record whose `id' appears as a void's
   (condition-case nil
       (let ((record (json-parse-string line :object-type 'plist :null-object nil
                                        :array-type 'list)))
-        (when (stringp (plist-get record :t))
+        (when (and (listp record) (stringp (plist-get record :t)))
           record))
-    (error nil)))
+    (json-error nil)))
 
-(defun decklet-review-log--read-lines (start end drop-first)
-  "Return complete log lines in the byte range START to END.
-DROP-FIRST discards the leading line, which is truncated whenever
-START is not a line boundary."
-  (with-temp-buffer
-    (let ((coding-system-for-read 'utf-8-unix))
-      (insert-file-contents (decklet-review-log-file) nil start end))
-    (let ((lines (split-string (buffer-string) "\n" t)))
-      (if drop-first (cdr lines) lines))))
-
-(defun decklet-review-log--read-lines-since (since size)
-  "Return log lines covering SINCE onwards within the first SIZE bytes.
+(defun decklet-review-log--read-lines-since (file since size)
+  "Return log lines from FILE covering SINCE onwards within SIZE bytes.
 Reads backward in `decklet-review-log--scan-chunk' steps until a
 record older than SINCE is in view, so the returned list is a
 superset of the lines after SINCE."
@@ -157,11 +144,17 @@ superset of the lines after SINCE."
         (done nil))
     (while (not done)
       (setq start (max 0 (- start decklet-review-log--scan-chunk)))
-      (setq lines (decklet-review-log--read-lines start size (> start 0)))
+      (setq lines
+            (with-temp-buffer
+              (let ((coding-system-for-read 'utf-8-unix))
+                (insert-file-contents file nil start size))
+              (let ((chunk-lines (split-string (buffer-string) "\n" t)))
+                ;; Discard the leading line when START is mid-line.
+                (if (> start 0) (cdr chunk-lines) chunk-lines))))
       (setq done
             (or (zerop start)
-                (when-let* ((first (car lines))
-                            (record (decklet-review-log--parse-line first)))
+                (when-let* ((first-line (car lines))
+                            (record (decklet-review-log--parse-line first-line)))
                   (string< (plist-get record :t) since)))))
     lines))
 
@@ -188,13 +181,11 @@ A void line drops the record it retires."
 Each record is a plist with the keys of a `rated' log line, such as
 `:card_id' and `:pre_effective_state'.  Voided ratings are left out.
 The newest record comes first."
-  (when-let* ((size (file-attribute-size
-                     (file-attributes
-                      (file-truename (decklet-review-log-file)))))
-              (since (decklet--now cutoff))
-              (lines (ignore-errors
-                       (decklet-review-log--read-lines-since since size))))
-    (decklet-review-log--collect lines since)))
+  (let ((file (file-truename (decklet-review-log-file))))
+    (when-let* ((size (file-attribute-size (file-attributes file)))
+                (since (decklet--now cutoff))
+                (lines (decklet-review-log--read-lines-since file since size)))
+      (decklet-review-log--collect lines since))))
 
 (provide 'decklet-review-log)
 

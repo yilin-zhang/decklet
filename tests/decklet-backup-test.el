@@ -42,10 +42,11 @@ would show up as a second file."
         (decklet-add-card "backup-word")
         (decklet-db-backup)
         (decklet-db-backup)
-        (should (= 1 (length (decklet-backup--backup-files))))
+        (should (= 1 (length (decklet-backup--files))))
         (decklet-add-card "another-word")
+        (set-file-times (decklet-db-file) (time-add (current-time) 5))
         (decklet-db-backup)
-        (should (= 2 (length (decklet-backup--backup-files))))))))
+        (should (= 2 (length (decklet-backup--files))))))))
 
 (ert-deftest decklet-test-backup-pairs-database-with-review-log ()
   "Every backup writes the database together with a copy of the review log.
@@ -56,13 +57,14 @@ backup can be restored."
     (decklet-db-backup)
     (should (string-empty-p
              (decklet-test--file-string
-              (decklet-backup--matching-review-log-backup
-               (car (decklet-backup--backup-files))))))
+              (decklet-backup--matching-log-file
+               (car (decklet-backup--files))))))
     (decklet-rate-card (decklet-test--card-id "unrated") 3)
+    (set-file-times (decklet-db-file) (time-add (current-time) 5))
     (decklet-db-backup)
     (should (string= (decklet-test--file-string
-                      (decklet-backup--matching-review-log-backup
-                       (car (decklet-backup--backup-files))))
+                      (decklet-backup--matching-log-file
+                       (car (decklet-backup--files))))
                      (decklet-test--file-string (decklet-review-log-file))))))
 
 ;;; Restore
@@ -82,7 +84,7 @@ When LOG-BODY is `:omit', skip writing the review-log backup."
 
 (defun decklet-backup-test--run-restore ()
   "Run `decklet-db-restore', choosing the default backup and confirming."
-  (cl-letf (((symbol-function 'decklet-backup--read-backup-choice)
+  (cl-letf (((symbol-function 'decklet-backup--read-choice)
              (lambda (_choices default) default))
             ((symbol-function 'yes-or-no-p) (lambda (_p) t)))
     (decklet-db-restore)))
@@ -138,7 +140,7 @@ backup missing its paired review log."
       (should (= disconnects 1))
       (should-not decklet-db--conn)
       (should-not (file-exists-p journal-file))
-      (should (= 2 (length (decklet-backup--backup-files))))
+      (should (= 2 (length (decklet-backup--files))))
       (should (string= (decklet-test--file-string db-file) "backup-payload"))
       (should (string= (decklet-test--file-string log-file) "log-payload")))))
 

@@ -33,7 +33,7 @@ Set to nil to disable pruning."
   :type '(choice (const :tag "Disabled" nil) integer)
   :group 'decklet-db)
 
-(defun decklet-backup--backup-file-pattern (base ext)
+(defun decklet-backup--file-pattern (base ext)
   "Return a regexp matching timestamped backup files for BASE.EXT."
   (format "\\`%s-\\([0-9]\\{8\\}T[0-9]\\{6\\}Z\\)\\.%s\\'"
           (regexp-quote base)
@@ -43,7 +43,7 @@ Set to nil to disable pruning."
   "Return the current time as a UTC timestamp for filenames."
   (format-time-string "%Y%m%dT%H%M%SZ" nil "UTC0"))
 
-(defun decklet-backup--backup-name (base ext timestamp)
+(defun decklet-backup--file-name (base ext timestamp)
   "Return the backup file name for BASE.EXT at TIMESTAMP."
   (format "%s-%s.%s" base timestamp ext))
 
@@ -52,61 +52,61 @@ Set to nil to disable pruning."
   (file-name-as-directory
    (expand-file-name decklet-backup-directory decklet-directory)))
 
-(defun decklet-backup--backup ()
+(defun decklet-backup--write-pair ()
   "Create a paired database/review-log backup and prune old backup pairs.
-A second backup within the same second overwrites the first; both
+A second backup within the same second overwrites the first, since both
 are snapshots of the same state."
   (let* ((backup-dir (decklet-backup--directory))
          (db-file (decklet-db-file))
          (log-file (decklet-review-log-file))
          (base (file-name-base db-file))
          (timestamp (decklet-backup--timestamp))
-         (backup-file (expand-file-name
-                       (decklet-backup--backup-name base "sqlite" timestamp)
-                       backup-dir))
+         (db-backup (expand-file-name
+                     (decklet-backup--file-name base "sqlite" timestamp)
+                     backup-dir))
          (log-backup (expand-file-name
-                      (decklet-backup--backup-name
+                      (decklet-backup--file-name
                        (file-name-base log-file)
                        (file-name-extension log-file)
                        timestamp)
                       backup-dir))
-         (created nil))
+         (created-files nil))
     (make-directory backup-dir t)
     (condition-case err
         (progn
           ;; On error, delete only the files this attempt created, never
           ;; an existing backup it was overwriting.
-          (unless (file-exists-p backup-file)
-            (push backup-file created))
+          (unless (file-exists-p db-backup)
+            (push db-backup created-files))
           ;; Copying the live database file is safe because `decklet-db.el'
           ;; uses TRUNCATE journal mode and Emacs runs single-threaded.
-          (copy-file db-file backup-file t t t)
+          (copy-file db-file db-backup t t t)
           (unless (file-exists-p log-backup)
-            (push log-backup created))
+            (push log-backup created-files))
           (if (file-exists-p log-file)
               (copy-file log-file log-backup t t t)
             (let ((coding-system-for-write 'utf-8-unix))
               (with-temp-file log-backup))))
       (error
-       (dolist (file created)
+       (dolist (file created-files)
          (delete-file file))
        (signal (car err) (cdr err))))
     (decklet-backup--prune-pairs)))
 
-(defun decklet-backup--matching-review-log-backup (database-backup)
-  "Return the review-log backup paired with DATABASE-BACKUP, or nil."
+(defun decklet-backup--matching-log-file (db-backup)
+  "Return the review-log backup paired with DB-BACKUP, or nil."
   (let* ((db-file (decklet-db-file))
          (log-file (decklet-review-log-file))
-         (name (file-name-nondirectory database-backup))
-         (token (and (string-match (decklet-backup--backup-file-pattern
-                                    (file-name-base db-file) "sqlite")
-                                   name)
-                     (match-string 1 name)))
+         (name (file-name-nondirectory db-backup))
+         (timestamp (and (string-match (decklet-backup--file-pattern
+                                        (file-name-base db-file) "sqlite")
+                                       name)
+                         (match-string 1 name)))
          (candidate (expand-file-name
-                     (decklet-backup--backup-name
+                     (decklet-backup--file-name
                       (file-name-base log-file)
                       (file-name-extension log-file)
-                      token)
+                      timestamp)
                      (decklet-backup--directory))))
     (and (file-exists-p candidate) candidate)))
 
@@ -114,19 +114,18 @@ are snapshots of the same state."
   "Prune old database backups and their matching review-log backups."
   (when (and decklet-backup-prune-max-count
              (> decklet-backup-prune-max-count 0))
-    (dolist (database-backup
+    (dolist (db-backup
              (nthcdr decklet-backup-prune-max-count
-                     (decklet-backup--backup-files)))
-      (let ((review-log-backup
-             (decklet-backup--matching-review-log-backup database-backup)))
+                     (decklet-backup--files)))
+      (let ((log-backup (decklet-backup--matching-log-file db-backup)))
         (condition-case err
             (progn
-              (when review-log-backup
-                (delete-file review-log-backup))
-              (delete-file database-backup))
+              (when log-backup
+                (delete-file log-backup))
+              (delete-file db-backup))
           (error
            (message "Decklet: backup pair prune failed for %s: %s"
-                    (abbreviate-file-name database-backup)
+                    (abbreviate-file-name db-backup)
                     (error-message-string err))))))))
 
 (defun decklet-backup--temp-file-beside (file)
@@ -157,24 +156,24 @@ If either copy fails, neither file is changed."
       (delete-file db-tmp)
       (delete-file log-tmp))))
 
-(defun decklet-backup--backup-files ()
+(defun decklet-backup--files ()
   "Return backup files sorted by newest first.
 Filenames embed a UTC timestamp, so lexicographic order is
 chronological order."
   (let ((backup-dir (decklet-backup--directory))
-        (pattern (decklet-backup--backup-file-pattern
+        (pattern (decklet-backup--file-pattern
                   (file-name-base (decklet-db-file)) "sqlite")))
     (when (file-directory-p backup-dir)
       (sort (directory-files backup-dir t pattern) #'string>))))
 
-(defun decklet-backup--read-backup-choice (choices default)
-  "Read a backup from CHOICES with DEFAULT, keeping their newest-first order."
+(defun decklet-backup--read-choice (choices default-choice)
+  "Read a backup from CHOICES with DEFAULT-CHOICE, keeping newest-first order."
   (let ((table (lambda (string pred action)
                  (if (eq action 'metadata)
                      '(metadata (display-sort-function . identity)
                                 (cycle-sort-function . identity))
                    (complete-with-action action choices string pred)))))
-    (completing-read "Restore backup: " table nil t nil nil default)))
+    (completing-read "Restore backup: " table nil t nil nil default-choice)))
 
 (defun decklet-db-backup ()
   "Create a database backup if the DB has changed since the last backup."
@@ -185,15 +184,15 @@ chronological order."
           (message "No database file found; skipping backup"))
       (let* ((attrs (file-attributes (file-truename db-file)))
              (mtime (file-attribute-modification-time attrs))
-             (latest-backup (car (decklet-backup--backup-files)))
+             (latest-backup (car (decklet-backup--files)))
              (latest-mtime (when latest-backup
                              (file-attribute-modification-time
                               (file-attributes (file-truename latest-backup))))))
         (if (and (equal mtime latest-mtime)
-                 (decklet-backup--matching-review-log-backup latest-backup))
+                 (decklet-backup--matching-log-file latest-backup))
             (when (called-interactively-p 'any)
               (message "Backup not needed; database unchanged"))
-          (decklet-backup--backup)
+          (decklet-backup--write-pair)
           (when (called-interactively-p 'any)
             (message "Backup created")))))))
 
@@ -212,7 +211,7 @@ Meant for session start and quit hooks."
 (defun decklet-db-restore ()
   "Restore the database from a selected backup file."
   (interactive)
-  (let* ((files (decklet-backup--backup-files))
+  (let* ((files (decklet-backup--files))
          (db-file (decklet-db-file)))
     (unless files
       (user-error "No backups found in %s" (decklet-backup--directory)))
@@ -223,18 +222,17 @@ Meant for session start and quit hooks."
                                       (file-attributes (file-truename file))))
                                     file))
                             files))
-           (default (caar choices))
-           (selection (decklet-backup--read-backup-choice choices default))
-           (backup-file (cdr (assoc selection choices)))
-           (review-log-backup
-            (decklet-backup--matching-review-log-backup backup-file)))
-      (unless review-log-backup
+           (default-choice (caar choices))
+           (selection (decklet-backup--read-choice choices default-choice))
+           (db-backup (cdr (assoc selection choices)))
+           (log-backup (decklet-backup--matching-log-file db-backup)))
+      (unless log-backup
         (user-error "The selected database backup has no matching review log"))
       (when (decklet-db--session-buffers)
         (user-error
          "Please disconnect Decklet before restore; use `decklet-disconnect'"))
       (when (yes-or-no-p (format "Restore %s to %s? "
-                                 (file-name-nondirectory backup-file)
+                                 (file-name-nondirectory db-backup)
                                  db-file))
         ;; Release the file before replacing it.
         (decklet-db--disconnect)
@@ -244,17 +242,17 @@ Meant for session start and quit hooks."
               ;; Back up the current DB before overwriting it, skipping
               ;; pruning so the chosen backup cannot be deleted, and
               ;; skipping if a same-second write would overwrite it.
-              (unless (equal (file-name-nondirectory backup-file)
-                             (decklet-backup--backup-name
+              (unless (equal (file-name-nondirectory db-backup)
+                             (decklet-backup--file-name
                               (file-name-base db-file)
                               "sqlite"
                               (decklet-backup--timestamp)))
                 (let ((decklet-backup-prune-max-count nil))
                   (decklet-db-backup)))
-              (decklet-backup--replace-db-and-log backup-file review-log-backup))
+              (decklet-backup--replace-db-and-log db-backup log-backup))
           (decklet-run-hook-isolated 'decklet-db-pre-disconnect-hook))
         (message "Restored database and review log from %s"
-                 (file-name-nondirectory backup-file))))))
+                 (file-name-nondirectory db-backup))))))
 
 
 (provide 'decklet-backup)

@@ -188,22 +188,22 @@ Review mode is where you review and rate cards, as in most flashcard apps.
 
 ### Edit Mode
 
-Edit mode is for managing cards: filtering, sorting and batch operations. You
-can also rate cards here, which suits targeted learning. See
+Edit mode is for managing cards, including filtering, sorting, and batch
+operations. You can also rate cards here, which suits targeted learning. See
 [Edit Mode Workflow](#edit-mode-workflow) for ideas.
 
-| Key   | Action                                     |
-|-------|--------------------------------------------|
-| `m`   | Mark card at point                         |
-| `u`   | Unmark card at point                       |
-| `U`   | Clear all marks                            |
-| `R`   | Rate current card                          |
-| `A`   | Archive/Unarchive current or marked cards  |
-| `D`   | Delete current or marked cards             |
-| `e`   | Edit word at point                         |
-| `H`   | Edit hint at point                         |
-| `t`   | Edit tags; add/remove tags on marked cards |
-| `. t` | Filter by tag; empty input clears filter   |
+| Key   | Action                                         |
+|-------|------------------------------------------------|
+| `m`   | Mark card at point                             |
+| `u`   | Unmark card at point                           |
+| `U`   | Clear all marks                                |
+| `R`   | Rate current card                              |
+| `A`   | Archive/Unarchive current or marked cards      |
+| `D`   | Delete current or marked cards                 |
+| `e`   | Edit word at point                             |
+| `H`   | Edit hint at point                             |
+| `t`   | Edit tags, or add/remove tags on marked cards  |
+| `. t` | Filter by tag (empty input clears filter)      |
 | `b`   | Show or edit card back                     |
 | `. r` | Filter review cards                        |
 | `. l` | Filter learning cards                      |
@@ -249,7 +249,7 @@ Press `C-x C-q` to edit it and `C-x C-s` to save.
 
 ### Undo
 
-Press `u` in review to go back to the previous card. Press `1`–`4` to re-rate
+Press `u` in review to go back to the previous card. Press `1`-`4` to re-rate
 it, or `n` to keep the original rating. After rating the last due card, Decklet
 asks before quitting so you can stay on that card and re-rate it if needed.
 

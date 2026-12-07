@@ -103,5 +103,39 @@ Only a failed DB write retires the freshly written log record."
       (should-error (decklet-set-card-tags id '("bad tag")) :type 'user-error)
       (should (equal (decklet-get-card-tags id) '("botany"))))))
 
+;;; Context word resolution
+
+(ert-deftest decklet-test-deck-prompt-word-uses-context-card-id-function ()
+  "Context card providers resolve words in custom, review, and edit buffers."
+  (decklet-test--with-temp-db
+    (let ((id (plist-get (decklet-add-card "amber") :card-id)))
+      ;; Custom buffer setting `decklet-context-card-id-function'.
+      (with-temp-buffer
+        (setq-local decklet-context-card-id-function (lambda () id))
+        (should (equal "amber" (decklet-prompt-word)))
+        (setq-local decklet-context-card-id-function (lambda () nil))
+        (should-error (decklet-prompt-word) :type 'user-error))
+      ;; `decklet-review-mode' resolves `decklet-current-card-id'.
+      (let ((buf (get-buffer-create "*decklet-review-context-test*")))
+        (unwind-protect
+            (with-current-buffer buf
+              (decklet-review-mode)
+              (let ((decklet-current-card-id id))
+                (should (equal "amber" (decklet-prompt-word))))
+              (let ((decklet-current-card-id nil))
+                (should-error (decklet-prompt-word) :type 'user-error)))
+          (decklet-test--force-kill buf)))
+      ;; `decklet-edit-mode' resolves the card at point.
+      (let ((buf (get-buffer-create "*decklet-edit-context-test*")))
+        (unwind-protect
+            (with-current-buffer buf
+              (decklet-edit-mode)
+              (decklet-edit-refresh)
+              (decklet-edit--goto-card-id id)
+              (should (equal "amber" (decklet-prompt-word)))
+              (goto-char (point-max))
+              (should-error (decklet-prompt-word) :type 'user-error))
+          (decklet-test--force-kill buf))))))
+
 (provide 'decklet-deck-test)
 ;;; decklet-deck-test.el ends here

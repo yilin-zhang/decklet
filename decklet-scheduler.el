@@ -166,7 +166,7 @@ META's `card-id' is used directly as the FSRS card id."
 
 (defun decklet--simulate-fsrs-review (meta grade &optional time)
   "Run FSRS scheduler on META with GRADE at TIME without mutating META.
-Return the list (NEW-FSRS-CARD REVIEW-TIME)."
+Return the list (NEW-FSRS-CARD REVIEW-TS)."
   (let* ((scheduler (decklet--get-fsrs-scheduler))
          (rating (pcase grade
                    (1 :again)
@@ -175,7 +175,7 @@ Return the list (NEW-FSRS-CARD REVIEW-TIME)."
                    (4 :easy)
                    (_ (error "Invalid grade: %s" grade))))
          (now (or time (current-time)))
-         (review-time (decklet--now now))
+         (review-ts (decklet--now now))
          (card (decklet--card-meta->fsrs-card meta))
          (last-review (fsrs-card-last-review card)))
     ;; Align interday reviews to review-day counts so early next-day
@@ -184,16 +184,16 @@ Return the list (NEW-FSRS-CARD REVIEW-TIME)."
       (let ((days (decklet--review-day-difference now last-review)))
         (when (>= days 1)
           (setf (fsrs-card-last-review card)
-                (fsrs-timestamp+ review-time (- days) :day)))))
-    (list (car (fsrs-scheduler-review-card scheduler card rating review-time))
-          review-time)))
+                (fsrs-timestamp+ review-ts (- days) :day)))))
+    (list (car (fsrs-scheduler-review-card scheduler card rating review-ts))
+          review-ts)))
 
 (defun decklet--simulate-review-interval (meta grade)
   "Return predicted interval in seconds for GRADE on card META.
 Simulates one FSRS review without mutating META."
-  (pcase-let ((`(,new-card ,review-time)
+  (pcase-let ((`(,new-card ,review-ts)
                (decklet--simulate-fsrs-review meta grade)))
-    (fsrs-timestamp-difference (fsrs-card-due new-card) review-time)))
+    (fsrs-timestamp-difference (fsrs-card-due new-card) review-ts)))
 
 (defun decklet--update-meta-with-grade (meta grade)
   "Return a copy of card META with GRADE applied via FSRS."

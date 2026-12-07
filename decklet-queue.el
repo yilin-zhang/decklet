@@ -63,8 +63,8 @@ Missing values sort smallest.  Ties break by :card-id."
   "Distribute ITEMS evenly through BASE, preserving relative order.
 ITEMS land at half-stride offsets, away from both ends when BASE is non-empty."
   (cond
-   ((null items) (copy-sequence base))
-   ((null base) (copy-sequence items))
+   ((null items) base)
+   ((null base) items)
    (t
     (let* ((total (+ (length base) (length items)))
            (stride (/ (float total) (length items)))
@@ -225,21 +225,18 @@ Return a plist with :queue and :limited."
      do (let* ((order (plist-get group :order))
                (limit (plist-get group :limit))
                (spread (plist-get group :spread))
-               ;; 1. Order the group's due cards.
                (ordered-cards
                 (pcase order
                   ('nil group-cards)
                   (:shuffle (decklet-queue--shuffle group-cards))
                   (`(,field ,direction)
                    (decklet-queue--sort group-cards field direction))))
-               ;; 2. Apply the daily cap, minus cards already served today.
                (picked-cards
                 (if limit
                     (seq-take ordered-cards (max 0 (- limit used-count)))
                   ordered-cards)))
           (when (< (length picked-cards) (length group-cards))
             (setq limited t))
-          ;; 3. Place into the queue so far (interleave or append).
           (setq queue (if spread
                           (decklet-queue--interleave-evenly queue picked-cards)
                         (append queue picked-cards)))))
@@ -248,7 +245,6 @@ Return a plist with :queue and :limited."
 (defun decklet-queue--build (&optional time)
   "Build the review queue for TIME, reusing the cache when inputs match.
 Return a plist with keys:
-  :due      all due cards
   :queue    ordered cards offered by `decklet-review-order'
   :limited  non-nil when a daily limit held cards back"
   (decklet-queue--validate-order decklet-review-order)
@@ -271,7 +267,7 @@ Return a plist with keys:
                              decklet-review-order
                              due-cards-by-group
                              used-counts-by-group))))
-    `(:due ,due-cards ,@(cdr decklet-queue--cache))))
+    (cdr decklet-queue--cache)))
 
 ;; Public API and counters
 
@@ -284,27 +280,22 @@ Return a plist with keys:
   "Return the review counter plist.
 Keys:
   :reviewed  cards rated today
-  :due-review, :due-learning, :new
-             due cards in each state
   :due-review-remaining, :due-learning-remaining, :new-remaining
              cards still offered by the queue
   :limited   non-nil when a daily limit held cards back"
-  (let* ((now (current-time))
-         (queue-data (decklet-queue--build now)))
-    (cl-flet ((count-in (key &rest states)
-                (cl-count-if (lambda (card)
-                               (memq (plist-get card :effective-state) states))
-                             (plist-get queue-data key))))
-      (list :reviewed (decklet-db--reviewed-count
-                       (decklet-day-start-time now)
-                       (decklet--next-day-start-time now))
-            :due-review (count-in :due :review)
-            :due-learning (count-in :due :learning :relearning)
-            :new (count-in :due :new)
-            :due-review-remaining (count-in :queue :review)
-            :due-learning-remaining (count-in :queue :learning :relearning)
-            :new-remaining (count-in :queue :new)
-            :limited (plist-get queue-data :limited)))))
+  (let ((now (current-time)))
+    (pcase-let (((map :queue :limited) (decklet-queue--build now)))
+      (cl-flet ((count-in (&rest states)
+                  (cl-count-if (lambda (card)
+                                 (memq (plist-get card :effective-state) states))
+                               queue)))
+        (list :reviewed (decklet-db--reviewed-count
+                         (decklet-day-start-time now)
+                         (decklet--next-day-start-time now))
+              :due-review-remaining (count-in :review)
+              :due-learning-remaining (count-in :learning :relearning)
+              :new-remaining (count-in :new)
+              :limited limited)))))
 
 (provide 'decklet-queue)
 ;;; decklet-queue.el ends here

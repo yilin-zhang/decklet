@@ -68,8 +68,7 @@
   :group 'decklet-edit)
 
 (defface decklet-edit-mark-face
-  '((((background dark)) (:background "DarkGoldenrod4"))
-    (t (:background "LightYellow1")))
+  '((t :inherit secondary-selection))
   "Face for marked rows in the edit table."
   :group 'decklet-edit)
 
@@ -277,14 +276,14 @@ Point stays on its row, or moves to the nearest surviving card."
   (lambda ()
     (interactive)
     ;; `tabulated-list-sort-key' is (COLUMN . DESC), where DESC is t/nil.
-    ;; The same column toggles; another starts in its default direction.
-    (let* ((spec (seq-find (lambda (col)
-                             (equal (plist-get col :name) column))
-                           decklet-edit-columns))
-           (current (car tabulated-list-sort-key))
-           (descending (if (equal current column)
-                           (not (cdr tabulated-list-sort-key))
-                         (eq (plist-get spec :sort) 'desc))))
+    ;; The same column toggles, and another starts in its default direction.
+    (pcase-let* ((spec (seq-find (lambda (col)
+                                   (equal (plist-get col :name) column))
+                                 decklet-edit-columns))
+                 (`(,current-column . ,current-desc) tabulated-list-sort-key)
+                 (descending (if (equal current-column column)
+                                 (not current-desc)
+                               (eq (plist-get spec :sort) 'desc))))
       (setq tabulated-list-sort-key (cons column descending))
       (decklet-edit-refresh)
       (message "Sort: %s (%s)"
@@ -338,15 +337,15 @@ Signal a `user-error' if point is not on a card row."
 (defun decklet-edit--prune-marks (entries)
   "Drop marks whose card id is no longer present in ENTRIES."
   (when (> (hash-table-count decklet-edit--marked) 0)
-    (let ((visible (make-hash-table :test 'eql :size (length entries)))
-          (stale nil))
+    (let ((visible-ids (make-hash-table :test 'eql :size (length entries)))
+          (stale-ids nil))
       (dolist (entry entries)
-        (puthash (car entry) t visible))
+        (puthash (car entry) t visible-ids))
       (maphash (lambda (id _value)
-                 (unless (gethash id visible)
-                   (push id stale)))
+                 (unless (gethash id visible-ids)
+                   (push id stale-ids)))
                decklet-edit--marked)
-      (dolist (id stale)
+      (dolist (id stale-ids)
         (remhash id decklet-edit--marked)))))
 
 (defun decklet-edit--print-entry (id cols)
@@ -368,7 +367,6 @@ Signal a `user-error' if point is not on a card row."
   "Add mark overlays on the current line."
   (let ((bol (line-beginning-position))
         (eol (line-end-position)))
-    ;; Drop any mark overlays already on this line.
     (remove-overlays bol eol 'decklet-mark t)
     (let ((row-ov (make-overlay bol eol))
           (ind-ov (make-overlay bol (1+ bol))))
@@ -494,7 +492,7 @@ selection.  Otherwise, mark the card at point and move to the next line."
          marked)))))
 
 (defun decklet-edit-filter-tag ()
-  "Filter the edit view by a tag; empty input clears the tag filter."
+  "Filter the edit view by a tag.  Empty input clears the tag filter."
   (interactive nil decklet-edit-mode)
   (setq decklet-edit--tag-filter
         (let ((tag (completing-read "Tag (empty for all): " (decklet-list-tags))))
@@ -616,7 +614,7 @@ Under the `archived' filter, the card is unarchived first."
 
 (defun decklet-edit--on-card-change (&rest _)
   "Refresh the edit buffer after a card change, or defer if not focused.
-Accepts any hook signature; arguments are ignored."
+Accepts any hook signature and ignores its arguments."
   (unless decklet-edit--inhibit-callback-refresh
     (when-let* ((buffer (get-buffer decklet-edit-buffer-name)))
       (with-current-buffer buffer
@@ -673,6 +671,7 @@ Accepts any hook signature; arguments are ignored."
   "Major mode for listing and editing Decklet cards."
   :interactive nil
   (decklet-register-session-buffer)
+  (setq-local decklet-context-card-id-function #'tabulated-list-get-id)
   (setq decklet-edit--marked (make-hash-table :test 'eql))
   (setq tabulated-list-format (decklet-edit--tabulated-list-format))
   (setq tabulated-list-entries #'decklet-edit--entries)

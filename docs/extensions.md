@@ -34,16 +34,16 @@ real examples.
 
 | Function | Effect |
 |---|---|
-| `(decklet-add-card WORD)` | add or refresh a card; returns a plist with `:card-id` and `:status` |
-| `(decklet-set-card-hint CARD-ID HINT)` | update hint; fires field-updated hook |
-| `(decklet-set-card-back CARD-ID CONTENT)` | update card back; fires field-updated hook |
-| `(decklet-set-card-tags CARD-ID TAGS)` | replace tags; fires field-updated hook with `:field tags` if changed |
+| `(decklet-add-card WORD)` | add or refresh a card, returning a plist with `:card-id` and `:status` |
+| `(decklet-set-card-hint CARD-ID HINT)` | update hint and fire field-updated hook |
+| `(decklet-set-card-back CARD-ID CONTENT)` | update card back and fire field-updated hook |
+| `(decklet-set-card-tags CARD-ID TAGS)` | replace tags and fire field-updated hook with `:field tags` if changed |
 | `(decklet-add-card-tags CARD-ID TAGS)` | add tags, keeping existing ones |
 | `(decklet-remove-card-tags CARD-ID TAGS)` | remove matching tags |
-| `(decklet-set-card-word CARD-ID NEW-WORD)` | rename word; fires renamed hook |
-| `(decklet-delete-card CARD-ID)` | delete card; fires deleted hook |
-| `(decklet-archive-card CARD-ID)` / `(decklet-unarchive-card CARD-ID)` | archive or unarchive; fires hook if state changes |
-| `(decklet-rate-card CARD-ID GRADE &optional PRIOR-GRADE)` | grade card; fires rated hook |
+| `(decklet-set-card-word CARD-ID NEW-WORD)` | rename word and fire renamed hook |
+| `(decklet-delete-card CARD-ID)` | delete card and fire deleted hook |
+| `(decklet-archive-card CARD-ID)` / `(decklet-unarchive-card CARD-ID)` | archive or unarchive, firing hook if state changes |
+| `(decklet-rate-card CARD-ID GRADE &optional PRIOR-GRADE)` | grade card and fire rated hook |
 
 Review and edit buffers refresh automatically after each of these calls.
 
@@ -53,9 +53,12 @@ Review and edit buffers refresh automatically after each of these calls.
 - `decklet-review-queue-function` is a zero-argument function returning the
   card ids for `decklet-review` (default `decklet-queue-due-card-ids`). Bind
   it dynamically around `(decklet-review)` to open a session on a custom
-  queue; the review buffer captures that function for the session.
+  queue. The review buffer captures that function for the session.
+- `decklet-context-card-id-function` is a buffer-local zero-argument function
+  returning the card id in context, or nil. Set it in custom card-viewing modes
+  so `decklet-prompt-word` resolves the active card automatically.
 - `(decklet-prompt-word &optional PROMPT)` picks a word from the region,
-  review card, edit row, or minibuffer.
+  `decklet-context-card-id-function`, or the minibuffer.
 
 ### Per-card files and data paths
 
@@ -116,8 +119,8 @@ those faces set both foreground and background.
 
 Entries in `decklet-review-fixed-components` and
 `decklet-review-floating-components` are zero-argument functions returning a
-string, a list of strings, or nil. A single string is centered as one block;
-elements of a list are centered on separate lines (`decklet-fill-text` wraps
+string, a list of strings, or nil. A single string is centered as one block.
+Elements of a list are centered on separate lines (`decklet-fill-text` wraps
 text into this shape).
 
 An entry can also be a list of functions rendered on one line. Put

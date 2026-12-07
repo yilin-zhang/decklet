@@ -11,7 +11,6 @@
 (require 'map)
 (require 'seq)
 (require 'sqlite)
-(require 'subr-x)
 
 (require 'decklet-core)
 (require 'decklet-scheduler)
@@ -38,8 +37,7 @@ A function can refuse the connection by signaling an error, usually a
 
 (defvar decklet-db-pre-disconnect-hook nil
   "Hook run immediately before the SQLite connection is closed.
-Use this to clean up what lives as long as the connection, such as
-sidecar processes or caches.")
+Runs for both session teardown and one-shot `decklet-with-db' calls.")
 
 (defvar-local decklet-db--session-buffer nil
   "Non-nil in buffers that hold the Decklet session.
@@ -265,8 +263,9 @@ Other columns on the row are left unchanged."
 (defun decklet-db--tag-map ()
   "Return a hash table mapping every existing card id to its current tags."
   (let ((table (make-hash-table :test 'eql)))
-    (dolist (row (decklet-db-select "SELECT card_id, tags FROM cards;"))
-      (puthash (car row) (json-parse-string (cadr row) :array-type 'list) table))
+    (pcase-dolist (`(,card-id ,tags-json)
+                   (decklet-db-select "SELECT card_id, tags FROM cards;"))
+      (puthash card-id (json-parse-string tags-json :array-type 'list) table))
     table))
 
 (defun decklet-db--delete-card (card-id)
@@ -278,8 +277,8 @@ Other columns on the row are left unchanged."
   "Return a fresh unique card id."
   (let ((max-id (caar (decklet-db-select
                        "SELECT COALESCE(MAX(card_id), 0) FROM cards;")))
-        (now (truncate (* (float-time) 1e6))))
-    (max (1+ max-id) now)))
+        (now-us (truncate (* (float-time) 1e6))))
+    (max (1+ max-id) now-us)))
 
 (defun decklet-db--update-word (card-id new-word)
   "Set CARD-ID's word to NEW-WORD, already validated by the caller."
@@ -338,13 +337,13 @@ Other columns on the row are left unchanged."
   "Return the cards due at NOW as plists, in card-id order.
 Each item's :effective-state is an FSRS keyword, or :new for a card
 never reviewed."
-  ;; Intraday learning/relearning cards come due by the minute;
-  ;; interday learning, review and new cards come due by the review day.
+  ;; Intraday learning/relearning cards come due by the minute.
+  ;; Interday learning, review, and new cards come due by the review day.
   (let* ((now-ts (decklet--now now))
-         (day-start (decklet--now (decklet-day-start-time now)))
-         (day-end (decklet--now (decklet--next-day-start-time now)))
+         (day-start-ts (decklet--now (decklet-day-start-time now)))
+         (day-end-ts (decklet--now (decklet--next-day-start-time now)))
          (rows (decklet-db-select
-                "SELECT card_id, word, due, added_date, last_review,
+                "SELECT card_id, due, added_date, last_review,
                         stability, difficulty, state
                    FROM cards
                   WHERE archived_at IS NULL
@@ -359,12 +358,12 @@ never reviewed."
                   ORDER BY card_id;"
                 (list (decklet-fsrs-state-string :learning)
                       (decklet-fsrs-state-string :relearning)
-                      now-ts day-start day-end
-                      (decklet-fsrs-state-string :review) day-start day-end
-                      day-end))))
-    (mapcar (pcase-lambda (`(,card-id ,word ,due ,added ,last-review
+                      now-ts day-start-ts day-end-ts
+                      (decklet-fsrs-state-string :review) day-start-ts day-end-ts
+                      day-end-ts))))
+    (mapcar (pcase-lambda (`(,card-id ,due ,added ,last-review
                                       ,stability ,difficulty ,state))
-              (list :card-id card-id :word word :due due :added added
+              (list :card-id card-id :due due :added added
                     :last-review last-review :stability stability
                     :difficulty difficulty
                     :effective-state (if last-review
@@ -372,10 +371,10 @@ never reviewed."
                                        :new)))
             rows)))
 
-(defun decklet-db--next-due-time (&optional time)
-  "Return the next due timestamp later in TIME's review day, or nil."
-  ;; Only intraday learning/relearning cards can come due later today;
-  ;; interday cards are already due for the whole day.
+(defun decklet-db--next-due-ts (&optional time)
+  "Return the next due ISO timestamp later in TIME's review day, or nil."
+  ;; Only intraday learning/relearning cards can come due later today.
+  ;; Interday cards are already due for the whole day.
   (let ((now (or time (current-time))))
     (caar (decklet-db-select
            "SELECT MIN(due) FROM cards

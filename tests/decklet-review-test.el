@@ -178,10 +178,12 @@ predicted intervals must come from that state too."
         (should-not (get-buffer decklet-review-buffer-name))))))
 
 (ert-deftest decklet-test-review-retag-drops-pending-queue ()
-  "Changing a card's tags drops the pending queue, which was grouped by tags."
+  "Changing a card's tags drops the pending queue, while hint edits keep it."
   (decklet-test--with-temp-db
     (let* ((id (plist-get (decklet-add-card "rose") :card-id))
            (decklet-review--due-card-ids (list id)))
+      (decklet-set-card-hint id "flower")
+      (should (equal decklet-review--due-card-ids (list id)))
       (decklet-set-card-tags id '("medicine"))
       (should-not decklet-review--due-card-ids))))
 

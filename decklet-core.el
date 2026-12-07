@@ -10,7 +10,6 @@
 ;;; Code:
 
 (require 'ansi-color)
-(require 'subr-x)
 
 (defgroup decklet nil
   "A spaced repetition system using the FSRS algorithm."
@@ -109,8 +108,7 @@ Each event plist has keys:
 Each event plist has keys:
   :card-id   id of the renamed card.
   :old-word  word before the rename.
-  :new-word  word after the rename.
-Extensions that key data by word must migrate it here.")
+  :new-word  word after the rename.")
 
 (defvar decklet-cards-archived-functions nil
   "Abnormal hook called with (EVENTS) after cards are archived.

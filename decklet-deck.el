@@ -25,8 +25,14 @@
 (defvar decklet-current-card-id nil
   "The current card id being reviewed.")
 
-;; Public API: card accessors.  Cards are identified by id; callers that
-;; start from a word look the id up first.
+(defvar-local decklet-context-card-id-function nil
+  "Zero-argument function returning the card id in context, or nil.
+Major modes that display Decklet cards set this buffer-locally so
+`decklet-prompt-word' resolves the current card without depending
+on UI modes.  When set, a nil return signals a `user-error'.")
+
+;; Card accessors.  Cards are identified by id, so callers starting
+;; from a word look the id up first.
 
 (defun decklet-get-card (card-id)
   "Return card data for CARD-ID as a plist, or nil if not found."
@@ -62,9 +68,10 @@
 
 (defun decklet-prompt-word (&optional prompt)
   "Return the word in context, or read one with PROMPT.
-The active region wins, then the review card, then the edit row.
-Otherwise read from the minibuffer, starting from the word at point.
-Empty text is a `user-error'."
+The active region wins, then `decklet-context-card-id-function' when
+bound in the current buffer.  Otherwise read from the minibuffer,
+starting from the word at point.  Empty text or a missing card in
+context is a `user-error'."
   (cond
    ((use-region-p)
     (let ((text (string-trim (buffer-substring-no-properties
@@ -72,14 +79,10 @@ Empty text is a `user-error'."
       (if (string-empty-p text)
           (user-error "Selected text is empty")
         text)))
-   ((derived-mode-p 'decklet-review-mode)
-    (or (and decklet-current-card-id
-             (decklet-get-card-word decklet-current-card-id))
-        (user-error "No word to use")))
-   ((derived-mode-p 'decklet-edit-mode)
-    (or (when-let* ((card-id (tabulated-list-get-id)))
+   (decklet-context-card-id-function
+    (or (when-let* ((card-id (funcall decklet-context-card-id-function)))
           (decklet-get-card-word card-id))
-        (user-error "No word on this line")))
+        (user-error "No word in context")))
    (t
     (let ((input (string-trim
                   (read-string (or prompt "Word: ")
@@ -104,13 +107,13 @@ Empty text is a `user-error'."
 (defun decklet-set-card-tags (card-id tags)
   "Replace CARD-ID's TAGS and return their normalized value.
 Emit a field-updated event only when the tags changed."
-  (let ((old (plist-get (decklet-db--require-card-row card-id) :tags))
-        (new (decklet-normalize-tags tags)))
-    (unless (equal old new)
-      (decklet-db--update-tags card-id new)
+  (let ((old-tags (plist-get (decklet-db--require-card-row card-id) :tags))
+        (new-tags (decklet-normalize-tags tags)))
+    (unless (equal old-tags new-tags)
+      (decklet-db--update-tags card-id new-tags)
       (decklet-fire-one-card-event 'decklet-cards-field-updated-functions
                                    :card-id card-id :field 'tags))
-    new))
+    new-tags))
 
 (defun decklet-add-card-tags (card-id tags)
   "Merge TAGS into CARD-ID's existing tags and return the result."
@@ -122,7 +125,7 @@ Emit a field-updated event only when the tags changed."
 
 (defun decklet-read-tags (&optional initial prompt)
   "Read tag names with completion, using INITIAL names and optional PROMPT.
-Names are separated by whitespace; an empty response clears the list."
+Names are separated by whitespace.  An empty response clears the list."
   (let ((crm-separator "[ \t]+"))
     (minibuffer-with-setup-hook
         (lambda ()
@@ -138,8 +141,8 @@ Names are separated by whitespace; an empty response clears the list."
   "Prompt to replace CARD-ID's tags, returning the new list."
   (decklet-set-card-tags card-id (decklet-read-tags (decklet-get-card-tags card-id))))
 
-;; Public API: card mutations.  Each fires a lifecycle event; rating
-;; and renaming also write to the review log.
+;; Card mutations.  Each fires a lifecycle event.  Rating and renaming
+;; also write to the review log.
 
 (defun decklet-rate-card (card-id grade &optional prior-grade base-meta prior-log-id)
   "Update CARD-ID with review GRADE (1-4) and return the new log record id.
@@ -242,9 +245,9 @@ Return the (possibly updated) word."
   "Prompt for a new hint for CARD-ID and set it if changed.
 Return the card's word."
   (pcase-let (((map :word :hint) (decklet-require-card card-id)))
-    (let* ((current (or hint ""))
-           (new-hint (read-string (format "Hint (%s): " word) current)))
-      (unless (string-equal new-hint current)
+    (let* ((current-hint (or hint ""))
+           (new-hint (read-string (format "Hint (%s): " word) current-hint)))
+      (unless (string-equal new-hint current-hint)
         (decklet-set-card-hint card-id new-hint)))
     word))
 
@@ -282,12 +285,11 @@ more words."
     (let* ((row (decklet-db--select-card-row-by-word word))
            (meta (and row (decklet-db--row->card-meta row))))
       (cond
-       ;; A brand-new word gets a row and one added event.
        ((null meta)
-        (let ((now (decklet--now)))
+        (let ((now-ts (decklet--now)))
           (setq meta (make-decklet-card-meta :card-id (decklet-db--mint-card-id)))
-          (setf (decklet-card-meta-added-date meta) now)
-          (setf (decklet-card-meta-due meta) now)
+          (setf (decklet-card-meta-added-date meta) now-ts)
+          (setf (decklet-card-meta-due meta) now-ts)
           (decklet-db--insert-card word meta)
           (let ((card-id (decklet-card-meta-card-id meta)))
             (decklet-fire-one-card-event 'decklet-cards-added-functions
@@ -295,24 +297,20 @@ more words."
             (list :card-id card-id
                   :status 'added
                   :message (format "Added \"%s\" to the deck. " word)))))
-       ;; An archived card is left archived and reported explicitly.
        ((plist-get row :archived-at)
         (list :card-id (decklet-card-meta-card-id meta)
               :status 'exists
               :message (format "Word \"%s\" already exists in the deck (archived). " word)))
-       ;; A reviewed card is left alone.  A still-new card is refreshed
-       ;; only when `decklet-add-and-refresh' is on.
        ((or (not (eq (decklet-card-meta-effective-state meta) :new))
             (not decklet-add-and-refresh))
         (list :card-id (decklet-card-meta-card-id meta)
               :status 'exists
               :message (format "Word \"%s\" already exists in the deck. " word)))
-       ;; Refresh the existing new card in place and keep its card-id.
        (t
-        (let ((now (decklet--now))
+        (let ((now-ts (decklet--now))
               (card-id (decklet-card-meta-card-id meta)))
-          (setf (decklet-card-meta-added-date meta) now)
-          (setf (decklet-card-meta-due meta) now)
+          (setf (decklet-card-meta-added-date meta) now-ts)
+          (setf (decklet-card-meta-due meta) now-ts)
           (decklet-db--update-card-meta card-id meta)
           (decklet-fire-one-card-event 'decklet-cards-field-updated-functions
                                        :card-id card-id :field 'added-date)

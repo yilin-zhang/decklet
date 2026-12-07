@@ -171,7 +171,8 @@ A daily limit lowers the `-remaining' count and sets `:limited'."
     (let* ((now (current-time))
            (ts-now (decklet-test--ts now))
            (ts-old "20250101T000000Z")
-           (ts-future (decklet-test--ts (time-add now (seconds-to-time 86400)))))
+           (ts-future (decklet-test--ts
+                       (time-add (decklet--next-day-start-time now) 3600))))
       (decklet-test--add-card-meta "reviewed" :added-date ts-old :last-review ts-now
                                    :due ts-future)
       (decklet-test--add-card-meta "due-review" :timestamp ts-old)
@@ -182,9 +183,8 @@ A daily limit lowers the `-remaining' count and sets `:limited'."
                                    :due ts-future)
       (let ((counts (decklet-queue--counts)))
         (should (= 1 (plist-get counts :reviewed)))
-        (should (= 1 (plist-get counts :due-review)))
-        (should (= 1 (plist-get counts :due-learning)))
-        (should (= 1 (plist-get counts :new)))
+        (should (= 1 (plist-get counts :due-review-remaining)))
+        (should (= 1 (plist-get counts :due-learning-remaining)))
         (should (= 1 (plist-get counts :new-remaining)))
         (should-not (plist-get counts :limited)))
       (let* ((decklet-review-order
@@ -192,7 +192,6 @@ A daily limit lowers the `-remaining' count and sets `:limited'."
                 (:filter (state :review) :order :shuffle)
                 (:filter (state :new) :order :shuffle :limit 0)))
              (counts (decklet-queue--counts)))
-        (should (= 1 (plist-get counts :new)))
         (should (= 0 (plist-get counts :new-remaining)))
         (should (plist-get counts :limited))))))
 

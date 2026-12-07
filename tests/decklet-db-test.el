@@ -133,26 +133,27 @@ On a 25-hour DST fall-back day, a review card graded today is not due again."
              (interday-due (date-to-time "2026-10-31T21:00:00-07:00"))
              (intraday-due (date-to-time "2026-10-31T04:40:00-07:00"))
              (fallback-due (date-to-time "2026-11-01T03:30:00-08:00")))
-        (decklet-test--add-card-meta
-         "interday-learn" :state :learning :step 1
-         :added-date (decklet-test--ts yesterday)
-         :last-review (decklet-test--ts yesterday)
-         :due (decklet-test--ts interday-due))
-        (decklet-test--add-card-meta
-         "intraday-learn" :state :learning :step 0
-         :added-date (decklet-test--ts now)
-         :last-review (decklet-test--ts now)
-         :due (decklet-test--ts intraday-due))
-        (decklet-test--add-card-meta
-         "graded-today" :state :review
-         :added-date (decklet-test--ts yesterday)
-         :last-review (decklet-test--ts now)
-         :due (decklet-test--ts fallback-due))
-        (should (equal '("interday-learn")
-                       (mapcar (lambda (c) (plist-get c :word))
-                               (decklet-db--due-items now))))
-        (should (equal (decklet-test--ts intraday-due)
-                       (decklet-db--next-due-time now)))))))
+        (let ((interday-id
+               (decklet-test--add-card-meta
+                "interday-learn" :state :learning :step 1
+                :added-date (decklet-test--ts yesterday)
+                :last-review (decklet-test--ts yesterday)
+                :due (decklet-test--ts interday-due))))
+          (decklet-test--add-card-meta
+           "intraday-learn" :state :learning :step 0
+           :added-date (decklet-test--ts now)
+           :last-review (decklet-test--ts now)
+           :due (decklet-test--ts intraday-due))
+          (decklet-test--add-card-meta
+           "graded-today" :state :review
+           :added-date (decklet-test--ts yesterday)
+           :last-review (decklet-test--ts now)
+           :due (decklet-test--ts fallback-due))
+          (should (equal (list interday-id)
+                         (mapcar (lambda (c) (plist-get c :card-id))
+                                 (decklet-db--due-items now))))
+          (should (equal (decklet-test--ts intraday-due)
+                         (decklet-db--next-due-ts now))))))))
 
 (provide 'decklet-db-test)
 ;;; decklet-db-test.el ends here
