@@ -34,7 +34,6 @@
 (require 'decklet-core)
 (require 'decklet-scheduler)
 (require 'decklet-db)
-(require 'decklet-queue)
 (require 'decklet-review-log)
 (require 'decklet-deck)
 (require 'decklet-batch)

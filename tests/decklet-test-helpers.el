@@ -33,11 +33,11 @@ on exit.  BODY can refer to `tmp-dir', the temporary directory."
            (default-value 'decklet-review-queue-function))
           ;; Reset UI state to prevent cross-test pollution.
           (decklet-current-card-id nil)
-          (decklet-review--due-card-ids nil)
-          (decklet-review--trail-past nil)
-          (decklet-review--trail-future nil)
-          (decklet-queue--cache nil)
-          (decklet-review--queue-context nil)
+          (decklet-review--queue-function nil)
+          (decklet-review--trail nil)
+          (decklet-review--cursor nil)
+          (decklet-review--queue nil)
+          (decklet-review--day nil)
           (decklet-review--counter
            (copy-sequence (default-value 'decklet-review--counter))))
      (unwind-protect
