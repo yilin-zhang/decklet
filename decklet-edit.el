@@ -308,13 +308,6 @@ Signal a `user-error' if point is not on a card row."
   (or (tabulated-list-get-id)
       (user-error "No card on this line")))
 
-(defun decklet-edit--ensure-not-current (card-ids)
-  "Signal an error if CARD-IDS include the current review card."
-  (let ((current decklet-current-card-id))
-    (when (memql current card-ids)
-      (user-error "Current review word \"%s\" can only be modified in review mode"
-                  (decklet-get-card-word current)))))
-
 (defun decklet-edit--entries ()
   "Return tabulated list entries for the edit buffer."
   (let* ((cols decklet-edit-columns)
@@ -518,7 +511,6 @@ selection.  Otherwise, mark the card at point and move to the next line."
   (let* ((marked (decklet-edit--marked-card-ids))
          (card-ids (or marked (list (decklet-edit--card-id-at-point))))
          (word (and (not marked) (decklet-get-card-word (car card-ids)))))
-    (decklet-edit--ensure-not-current card-ids)
     (when (yes-or-no-p (if marked
                            (format "Delete %d marked cards? " (length marked))
                          (format "Delete \"%s\" from the deck? " word)))
@@ -540,7 +532,6 @@ Under the `archived' filter, unarchive them."
          (action (if unarchive-p #'decklet-unarchive-card #'decklet-archive-card))
          (verb (if unarchive-p "Unarchive" "Archive"))
          (done-verb (if unarchive-p "Unarchived" "Archived")))
-    (decklet-edit--ensure-not-current card-ids)
     (when (yes-or-no-p (cond
                         (marked (format "%s %d marked cards? " verb (length marked)))
                         (unarchive-p (format "%s \"%s\"? " verb word))

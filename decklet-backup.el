@@ -8,6 +8,8 @@
 
 ;;; Code:
 
+(require 'seq)
+
 (require 'decklet-core)
 (require 'decklet-db)
 (require 'decklet-review-log)
@@ -211,7 +213,11 @@ Meant for session start and quit hooks."
 (defun decklet-db-restore ()
   "Restore the database from a selected backup file."
   (interactive)
-  (let* ((files (decklet-backup--files))
+  (when (decklet-db--session-buffers)
+    (user-error
+     "Please disconnect Decklet before restore; use `decklet-disconnect'"))
+  (let* ((files (seq-filter #'decklet-backup--matching-log-file
+                            (decklet-backup--files)))
          (db-file (decklet-db-file)))
     (unless files
       (user-error "No backups found in %s" (decklet-backup--directory)))
@@ -226,11 +232,6 @@ Meant for session start and quit hooks."
            (selection (decklet-backup--read-choice choices default-choice))
            (db-backup (cdr (assoc selection choices)))
            (log-backup (decklet-backup--matching-log-file db-backup)))
-      (unless log-backup
-        (user-error "The selected database backup has no matching review log"))
-      (when (decklet-db--session-buffers)
-        (user-error
-         "Please disconnect Decklet before restore; use `decklet-disconnect'"))
       (when (yes-or-no-p (format "Restore %s to %s? "
                                  (file-name-nondirectory db-backup)
                                  db-file))

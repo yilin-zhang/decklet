@@ -27,9 +27,7 @@
 
 (defvar-local decklet-context-card-id-function nil
   "Zero-argument function returning the card id in context, or nil.
-Major modes that display Decklet cards set this buffer-locally so
-`decklet-prompt-word' resolves the current card without depending
-on UI modes.  When set, a nil return signals a `user-error'.")
+Set buffer-locally by card-displaying modes for `decklet-prompt-word'.")
 
 ;; Card accessors.  Cards are identified by id, so callers starting
 ;; from a word look the id up first.
@@ -67,29 +65,23 @@ on UI modes.  When set, a nil return signals a `user-error'.")
   (plist-get (decklet-db--select-card-row-by-word word) :card-id))
 
 (defun decklet-prompt-word (&optional prompt)
-  "Return the word in context, or read one with PROMPT.
-The active region wins, then `decklet-context-card-id-function' when
-bound in the current buffer.  Otherwise read from the minibuffer,
-starting from the word at point.  Empty text or a missing card in
-context is a `user-error'."
-  (cond
-   ((use-region-p)
-    (let ((text (string-trim (buffer-substring-no-properties
-                              (region-beginning) (region-end)))))
-      (if (string-empty-p text)
-          (user-error "Selected text is empty")
-        text)))
-   (decklet-context-card-id-function
-    (or (when-let* ((card-id (funcall decklet-context-card-id-function)))
-          (decklet-get-card-word card-id))
-        (user-error "No word in context")))
-   (t
-    (let ((input (string-trim
-                  (read-string (or prompt "Word: ")
-                               (thing-at-point 'word t)))))
-      (if (string-empty-p input)
-          (user-error "Word cannot be empty")
-        input)))))
+  "Return the word in context, or prompt for one with PROMPT.
+Tries the active region, then `decklet-context-card-id-function', and
+finally reads from the minibuffer."
+  (or (when (use-region-p)
+        (let ((region (string-trim (buffer-substring-no-properties
+                                    (region-beginning) (region-end)))))
+          (unless (string-empty-p region)
+            region)))
+      (when-let* ((fn decklet-context-card-id-function)
+                  (card-id (funcall fn)))
+        (decklet-get-card-word card-id))
+      (let ((input (string-trim
+                    (read-string (or prompt "Word: ")
+                                 (thing-at-point 'word t)))))
+        (if (string-empty-p input)
+            (user-error "Word cannot be empty")
+          input))))
 
 ;; Public API: tags
 

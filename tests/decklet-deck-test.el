@@ -106,15 +106,28 @@ Only a failed DB write retires the freshly written log record."
 ;;; Context word resolution
 
 (ert-deftest decklet-test-deck-prompt-word-uses-context-card-id-function ()
-  "Context card providers resolve words in custom, review, and edit buffers."
+  "Context card providers resolve words or fall back to minibuffer input."
   (decklet-test--with-temp-db
     (let ((id (plist-get (decklet-add-card "amber") :card-id)))
       ;; Custom buffer setting `decklet-context-card-id-function'.
       (with-temp-buffer
         (setq-local decklet-context-card-id-function (lambda () id))
         (should (equal "amber" (decklet-prompt-word)))
+        ;; Non-blank active region wins; whitespace-only region falls through.
+        (let ((transient-mark-mode t))
+          (insert "  topaz  ")
+          (set-mark 1)
+          (goto-char (point-max))
+          (should (equal "topaz" (decklet-prompt-word)))
+          (set-mark 1)
+          (goto-char 3)
+          (should (equal "amber" (decklet-prompt-word))))
+        (deactivate-mark)
         (setq-local decklet-context-card-id-function (lambda () nil))
-        (should-error (decklet-prompt-word) :type 'user-error))
+        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "  quartz ")))
+          (should (equal "quartz" (decklet-prompt-word))))
+        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "   ")))
+          (should-error (decklet-prompt-word) :type 'user-error)))
       ;; `decklet-review-mode' resolves `decklet-current-card-id'.
       (let ((buf (get-buffer-create "*decklet-review-context-test*")))
         (unwind-protect
@@ -123,7 +136,8 @@ Only a failed DB write retires the freshly written log record."
               (let ((decklet-current-card-id id))
                 (should (equal "amber" (decklet-prompt-word))))
               (let ((decklet-current-card-id nil))
-                (should-error (decklet-prompt-word) :type 'user-error)))
+                (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "onyx")))
+                  (should (equal "onyx" (decklet-prompt-word))))))
           (decklet-test--force-kill buf)))
       ;; `decklet-edit-mode' resolves the card at point.
       (let ((buf (get-buffer-create "*decklet-edit-context-test*")))
@@ -134,7 +148,8 @@ Only a failed DB write retires the freshly written log record."
               (decklet-edit--goto-card-id id)
               (should (equal "amber" (decklet-prompt-word)))
               (goto-char (point-max))
-              (should-error (decklet-prompt-word) :type 'user-error))
+              (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "opal")))
+                (should (equal "opal" (decklet-prompt-word)))))
           (decklet-test--force-kill buf))))))
 
 (provide 'decklet-deck-test)

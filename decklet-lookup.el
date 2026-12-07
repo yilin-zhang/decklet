@@ -43,12 +43,13 @@ Each entry is (NAME . URL), where URL expects a single %s for the word."
   "Look up WORD in the browser using PROVIDER.
 PROVIDER should be a key in `decklet-lookup-providers'.
 When WORD is nil, prompt for it.
-When PROVIDER is nil, use `decklet-lookup-default-provider'."
+When PROVIDER is nil, use `decklet-lookup-default-provider' or the
+first entry in `decklet-lookup-providers'."
   (interactive (list nil nil))
   (decklet-lookup--ensure-providers)
   (let* ((provider (or provider
                        decklet-lookup-default-provider
-                       (user-error "No default lookup provider; set `decklet-lookup-default-provider' or use `decklet-lookup-with-provider'")))
+                       (caar decklet-lookup-providers)))
          (url-template (or (cdr (assoc provider decklet-lookup-providers))
                            (user-error "Unknown lookup provider `%s'" provider)))
          (word (or word (decklet-prompt-word "Lookup word: "))))
