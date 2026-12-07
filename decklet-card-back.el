@@ -60,18 +60,6 @@ Offer to save a modified buffer, and return nil if the user cancels."
       (?c nil))))
 (put 'decklet-card-back--kill-buffer-query 'permanent-local-hook t)
 
-(defun decklet-card-back-quit ()
-  "Close the card back window and kill its buffer."
-  (interactive nil decklet-card-back-mode)
-  (quit-window t))
-
-(defvar decklet-card-back-mode-map
-  (define-keymap
-    ;; Bind `q' only while read-only so editing falls through to the major mode.
-    "q" '(menu-item "" decklet-card-back-quit
-                    :filter (lambda (cmd) (when buffer-read-only cmd))))
-  "Keymap for `decklet-card-back-mode'.")
-
 (define-minor-mode decklet-card-back-mode
   "Minor mode for editing a Decklet card back in a popup."
   :interactive nil
@@ -79,10 +67,12 @@ Offer to save a modified buffer, and return nil if the user cancels."
   (if decklet-card-back-mode
       (progn
         (setq-local buffer-offer-save 'always)
+        (setq-local quit-window-kill-buffer t)
         (add-hook 'write-contents-functions #'decklet-save-card-back nil t)
         (add-hook 'kill-buffer-query-functions
                   #'decklet-card-back--kill-buffer-query nil t))
     (kill-local-variable 'buffer-offer-save)
+    (kill-local-variable 'quit-window-kill-buffer)
     (remove-hook 'write-contents-functions #'decklet-save-card-back t)
     (remove-hook 'kill-buffer-query-functions
                  #'decklet-card-back--kill-buffer-query t)))
