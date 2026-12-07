@@ -13,7 +13,6 @@
 
 (require 'cl-lib)
 (require 'sqlite)
-(require 'subr-x)
 
 (require 'decklet-core)
 (require 'decklet-db)

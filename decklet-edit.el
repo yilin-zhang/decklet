@@ -461,7 +461,7 @@ selection.  Otherwise, mark the card at point and move to the next line."
   (message "Filter: %s" decklet-edit--filter))
 
 (defun decklet-edit-set-word ()
-  "Rename the card at point, which may be the current review card."
+  "Rename the card at point."
   (interactive nil decklet-edit-mode)
   (message "Updated \"%s\""
            (decklet-prompt-set-word (decklet-edit--card-id-at-point))))

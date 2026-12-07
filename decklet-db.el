@@ -15,10 +15,6 @@
 (require 'decklet-core)
 (require 'decklet-scheduler)
 
-(defgroup decklet-db nil
-  "Database for Decklet."
-  :group 'decklet)
-
 (defun decklet-db-file ()
   "Return the path to the SQLite database file."
   (expand-file-name "decklet.sqlite" decklet-directory))

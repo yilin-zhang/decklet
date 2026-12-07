@@ -16,24 +16,28 @@
 
 ;; Backups
 
+(defgroup decklet-backup nil
+  "Database backups for Decklet."
+  :group 'decklet)
+
 (defcustom decklet-backup-directory "backups"
   "Directory for Decklet database backups.
 A relative name is resolved against `decklet-directory'."
   :type 'directory
-  :group 'decklet-db)
+  :group 'decklet-backup)
 
 (defcustom decklet-backup-automatic t
   "Whether to back up the database when Decklet sessions start and end.
 Set to nil to back up only by hand."
   :type 'boolean
-  :group 'decklet-db)
+  :group 'decklet-backup)
 
 (defcustom decklet-backup-prune-max-count 20
   "Maximum number of backups to retain.
 When the count exceeds this, oldest backups are deleted silently.
 Set to nil to disable pruning."
   :type '(choice (const :tag "Disabled" nil) integer)
-  :group 'decklet-db)
+  :group 'decklet-backup)
 
 (defun decklet-backup--file-pattern (base ext)
   "Return a regexp matching timestamped backup files for BASE.EXT."

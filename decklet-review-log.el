@@ -16,10 +16,6 @@
 (require 'decklet-core)
 (require 'decklet-scheduler)
 
-(defgroup decklet-review-log nil
-  "Persistent review history log for Decklet."
-  :group 'decklet)
-
 (defun decklet-review-log-file ()
   "Return the path to the Decklet review log JSONL file.
 See docs/extensions.md for the record format."

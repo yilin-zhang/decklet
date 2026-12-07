@@ -10,7 +10,6 @@
 
 (require 'crm)
 (require 'seq)
-(require 'subr-x)
 
 (require 'decklet-core)
 (require 'decklet-scheduler)

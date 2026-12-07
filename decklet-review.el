@@ -257,10 +257,7 @@ See `decklet-queue--counts' for the keys.")
 
 (defun decklet-review--string-max-line-width (text)
   "Return the maximum line width for TEXT."
-  ;; Strip left padding so separators match the real content width.
-  (apply #'max 0
-         (mapcar (lambda (line) (string-width (string-trim-left line)))
-                 (split-string text "\n"))))
+  (apply #'max 0 (mapcar #'string-width (split-string text "\n"))))
 
 (defun decklet-review--string-pixel-size (text)
   "Return the pixel (WIDTH . HEIGHT) of TEXT in the current buffer context."
@@ -289,7 +286,7 @@ The lines in the block are left-aligned within the centered block."
         (propertize " " 'display `(space :width (,padding)))
       (make-string padding ?\s))))
 
-(defun decklet-center-text (text)
+(defun decklet-review--center-text (text)
   "Center TEXT in the current window width.
 Multi-line text is centered as one block, so its lines stay left-aligned."
   (let* ((lines (split-string text "\n"))
@@ -365,7 +362,7 @@ An empty string stays empty so it is a blank line."
     (concat (mapconcat (lambda (string)
                          (if (string-empty-p string)
                              string
-                           (decklet-center-text string)))
+                           (decklet-review--center-text string)))
                        strings "\n")
             "\n")))
 
