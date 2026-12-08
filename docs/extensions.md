@@ -133,6 +133,9 @@ neighbors are non-empty:
  my/decklet-custom-indicator)
 ```
 
+Call `(decklet-review-redraw)` to redraw the review buffer after updating
+component state without rebuilding the queue or counters.
+
 ### Edit-mode columns
 
 `decklet-edit-columns` holds the full list of edit-table column descriptors

@@ -1040,6 +1040,10 @@ the next due card, if any."
   (interactive nil decklet-review-mode)
   (decklet-review--step-forward))
 
+(defun decklet-review-redraw ()
+  "Redraw the review buffer without rebuilding the queue or counters."
+  (decklet-review--render-buffer))
+
 (defun decklet-review-refresh ()
   "Refresh the review window."
   (interactive nil decklet-review-mode)
