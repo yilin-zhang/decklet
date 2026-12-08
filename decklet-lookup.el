@@ -11,7 +11,6 @@
 
 (require 'url-util)
 
-(require 'decklet-core)
 (require 'decklet-deck)
 
 (defgroup decklet-lookup nil
