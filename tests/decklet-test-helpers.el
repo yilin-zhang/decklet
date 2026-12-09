@@ -27,10 +27,6 @@ on exit.  BODY can refer to `tmp-dir', the temporary directory."
           (decklet-fsrs-parameters nil)
           ;; Reset the log id counter so each test mints from a fresh state.
           (decklet-review-log--last-record-id nil)
-          ;; Use the real production default so config regressions are caught.
-          (decklet-review-order (default-value 'decklet-review-order))
-          (decklet-review-queue-function
-           (default-value 'decklet-review-queue-function))
           ;; Reset UI state to prevent cross-test pollution.
           (decklet-current-card-id nil)
           (decklet-review--queue-function nil)
