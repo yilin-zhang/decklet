@@ -80,17 +80,8 @@ The result is one of `:new', `:learning', `:relearning', or `:review'."
   (decklet-card-effective-state (decklet-card-meta-state meta)
                                 (decklet-card-meta-last-review meta)))
 
-
 (defun decklet--get-fsrs-scheduler ()
   "Return a configured FSRS scheduler for Decklet."
-  (unless (and (numberp decklet-desired-retention)
-               (< 0 decklet-desired-retention 1))
-    (user-error "`decklet-desired-retention' must be between 0 and 1, got %S"
-                decklet-desired-retention))
-  (when (and decklet-fsrs-parameters
-             (not (and (vectorp decklet-fsrs-parameters)
-                       (= (length decklet-fsrs-parameters) 21))))
-    (user-error "`decklet-fsrs-parameters' must be a vector of 21 numbers"))
   (apply #'fsrs-make-scheduler
          :desired-retention decklet-desired-retention
          :learning-steps decklet-learning-steps
@@ -109,10 +100,6 @@ The result is one of `:new', `:learning', `:relearning', or `:review'."
 
 (defun decklet--rollover-time-on-relative-date (time day-offset)
   "Return rollover time DAY-OFFSET calendar days from TIME's local date."
-  (unless (and (integerp decklet-day-rollover-hour)
-               (<= 0 decklet-day-rollover-hour 23))
-    (user-error "`decklet-day-rollover-hour' must be an integer between 0 and 23, got %S"
-                decklet-day-rollover-hour))
   (let ((decoded (decode-time time)))
     (encode-time 0 0 decklet-day-rollover-hour
                  (+ (decoded-time-day decoded) day-offset)
