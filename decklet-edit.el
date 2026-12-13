@@ -668,6 +668,8 @@ Accepts any hook signature and ignores its arguments."
   (setq tabulated-list-entries #'decklet-edit--entries)
   (setq tabulated-list-printer #'decklet-edit--print-entry)
   (setq tabulated-list-padding 2)
+  ;; Show the newest cards first; `; a' toggles the direction.
+  (setq tabulated-list-sort-key '("Added" . t))
   (tabulated-list-init-header)
   (add-hook 'window-buffer-change-functions
             #'decklet-edit--flush-pending-refresh nil t)
