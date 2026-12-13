@@ -167,7 +167,7 @@ is committed to the database."
 (defun decklet-set-card-word (card-id new-word)
   "Rename CARD-ID to NEW-WORD and return the normalized new value."
   (let ((old-word (plist-get (decklet-db--require-card-row card-id) :word))
-        (normalized (decklet--normalize-word new-word)))
+        (normalized (decklet-normalize-word new-word)))
     (unless (string-equal old-word normalized)
       (when (decklet-get-card-id-by-word normalized)
         (user-error "Word \"%s\" already exists in the deck" normalized))
@@ -183,7 +183,7 @@ is committed to the database."
   "Update CARD-ID's text FIELD (row KEY) to VALUE.
 Return non-nil when the stored value changed."
   (let* ((row (decklet-db--require-card-row card-id))
-         (normalized (decklet--normalize-optional-text value)))
+         (normalized (decklet-normalize-optional-text value)))
     (unless (equal (plist-get row key) normalized)
       (decklet-db--update-card-text-field card-id field normalized)
       (decklet-fire-one-card-event 'decklet-cards-field-updated-functions
@@ -272,7 +272,7 @@ more words."
                    (setq word (read-string "Word to add: ") more t editing nil))
                   (?n (setq editing nil))))))
           result))
-    (setq word (decklet--normalize-word word))
+    (setq word (decklet-normalize-word word))
     (let* ((row (decklet-db--select-card-row-by-word word))
            (meta (and row (decklet-db--row->card-meta row))))
       (cond

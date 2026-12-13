@@ -56,12 +56,12 @@
   "Shared color for card-back indicators."
   :group 'decklet)
 
-;; Tags
-
 (defface decklet-color-tags
   '((t :inherit ansi-color-cyan :background reset))
   "Shared face for card tags."
   :group 'decklet)
+
+;; Text normalization
 
 (defun decklet-normalize-tags (tags)
   "Validate TAGS and return a sorted list of unique tag strings.
@@ -72,7 +72,7 @@ Names are case-sensitive, nonempty, and contain no whitespace or colon."
       (user-error "Invalid tag: %S" tag)))
   (sort (delete-dups (copy-sequence tags)) #'string<))
 
-(defun decklet--normalize-word (word)
+(defun decklet-normalize-word (word)
   "Normalize WORD and signal an error if empty."
   (let* ((trimmed (string-trim word))
          (single-line (replace-regexp-in-string "[\r\n]+" " " trimmed)))
@@ -80,7 +80,7 @@ Names are case-sensitive, nonempty, and contain no whitespace or colon."
         (user-error "Word cannot be empty")
       single-line)))
 
-(defun decklet--normalize-optional-text (text)
+(defun decklet-normalize-optional-text (text)
   "Trim TEXT and return nil if blank."
   (when text
     (let ((trimmed (string-trim text)))
