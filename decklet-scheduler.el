@@ -71,14 +71,8 @@ Set to nil to disable relearning steps."
   (difficulty nil))
 
 (defun decklet-card-effective-state (state last-review)
-  "Return effective state derived from STATE and LAST-REVIEW.
-The result is one of `:new', `:learning', `:relearning', or `:review'."
-  (if (null last-review)
-      :new
-    (pcase state
-      (:learning :learning)
-      (:relearning :relearning)
-      (_ :review))))
+  "Return FSRS keyword STATE, or `:new' when LAST-REVIEW is nil."
+  (if last-review state :new))
 
 (defun decklet-card-meta-effective-state (meta)
   "Return effective state keyword for card META.

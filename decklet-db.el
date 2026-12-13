@@ -362,9 +362,9 @@ never reviewed."
               (list :card-id card-id :due due :added added
                     :last-review last-review :stability stability
                     :difficulty difficulty
-                    :effective-state (if last-review
-                                         (decklet--normalize-fsrs-state state)
-                                       :new)))
+                    :effective-state (decklet-card-effective-state
+                                      (decklet--normalize-fsrs-state state)
+                                      last-review)))
             rows)))
 
 (defun decklet-db--next-due-ts (&optional time)
