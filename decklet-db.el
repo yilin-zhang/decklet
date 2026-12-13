@@ -41,12 +41,10 @@ The DB connection stays open while any of them lives.")
 
 (defconst decklet-db--card-columns
   "card_id, word, hint, back, added_date, last_review, due, archived_at, state, step, stability, difficulty, tags"
-  "Column list shared by card SELECTs that feed `decklet-db--normalize-row'.
-Column order must match `decklet-db--normalize-row's `pcase-let'.")
+  "Column list shared by card SELECTs that feed `decklet-db--normalize-row'.")
 
 (defun decklet-db--normalize-row (row)
-  "Turn ROW, selected with `decklet-db--card-columns', into a card plist.
-Text is normalized when written, so it is taken as stored."
+  "Turn ROW, selected with `decklet-db--card-columns', into a card plist."
   (when row
     (pcase-let ((`(,card-id ,word ,hint ,back ,added ,last-review ,due ,archived-at ,state ,step ,stability ,difficulty ,tags) row))
       (list :card-id card-id

@@ -95,46 +95,46 @@ Names are case-sensitive, nonempty, and contain no whitespace or colon."
 (defvar decklet-cards-added-functions nil
   "Abnormal hook called with (EVENTS) after new cards are added.
 Each event plist has keys:
-  :card-id  id of the added card.")
+:card-id  id of the added card.")
 
 (defvar decklet-cards-deleted-functions nil
   "Abnormal hook called with (EVENTS) after cards are deleted.
 Each event plist has keys:
-  :card-id  id of the deleted card.
-  :card     card plist captured before deletion (see `decklet-get-card').")
+:card-id  id of the deleted card.
+:card     card plist captured before deletion (see `decklet-get-card').")
 
 (defvar decklet-cards-renamed-functions nil
   "Abnormal hook called with (EVENTS) after cards are renamed.
 Each event plist has keys:
-  :card-id   id of the renamed card.
-  :old-word  word before the rename.
-  :new-word  word after the rename.")
+:card-id   id of the renamed card.
+:old-word  word before the rename.
+:new-word  word after the rename.")
 
 (defvar decklet-cards-archived-functions nil
   "Abnormal hook called with (EVENTS) after cards are archived.
 Each event plist has keys:
-  :card-id  id of the archived card.")
+:card-id  id of the archived card.")
 
 (defvar decklet-cards-unarchived-functions nil
   "Abnormal hook called with (EVENTS) after cards are unarchived.
 Each event plist has keys:
-  :card-id  id of the unarchived card.")
+:card-id  id of the unarchived card.")
 
 (defvar decklet-cards-field-updated-functions nil
   "Abnormal hook called with (EVENTS) after card fields are updated.
 Each event plist has keys:
-  :card-id  id of the updated card.
-  :field    symbol naming the updated field (a core field or an
-            extension-defined symbol).")
+:card-id  id of the updated card.
+:field    symbol naming the updated field (a core field or an
+          extension-defined symbol).")
 
 (defvar decklet-cards-rated-functions nil
   "Abnormal hook called with (EVENTS) after cards are graded.
 Each event plist has keys:
-  :card-id      id of the graded card.
-  :old-meta     card meta before this grading (the FSRS base state used).
-  :grade        the grade (1=Again, 2=Hard, 3=Good, 4=Easy).
-  :new-meta     card meta after FSRS scheduled the rating.
-  :prior-grade  previous grade being replaced by this rating, or nil.")
+:card-id      id of the graded card.
+:old-meta     card meta before this grading (the FSRS base state used).
+:grade        the grade (1=Again, 2=Hard, 3=Good, 4=Easy).
+:new-meta     card meta after FSRS scheduled the rating.
+:prior-grade  previous grade being replaced by this rating, or nil.")
 
 (defun decklet-run-hook-isolated (hook &rest args)
   "Run HOOK with ARGS, isolating subscriber failures.

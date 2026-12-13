@@ -243,11 +243,14 @@ Return the card's word."
     word))
 
 (defun decklet-add-card (word)
-  "Add WORD to the deck and return a plist describing what happened.
-The plist has the touched card's :card-id, a :message for the user,
-and a :status of `added' for a new card, `refreshed' when an unreviewed
-card got a new added date, or `exists' when nothing changed.  Only an
-added card fires `decklet-cards-added-functions'.
+  "Add WORD to the deck and return a plist with keys:
+:card-id  id of the touched card
+:message  user-facing report of what happened
+:status   `added' for a new card, `refreshed' when an unreviewed
+          card got a new added date, or `exists' when nothing
+          changed
+
+Only an added card fires `decklet-cards-added-functions'.
 
 When called interactively, loop to offer hint and tag editing and adding
 more words."

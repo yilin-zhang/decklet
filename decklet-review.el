@@ -372,17 +372,15 @@ ITEMS land at half-stride offsets, away from both ends when BASE is non-empty."
     (:filter (state :new) :order (:added :desc)))
   "Rules for selecting and placing due cards.
 Each entry is a plist with keys:
-  :filter  required filter expression, built from (state STATE...) with
-           STATE in (:new :learning :relearning :review), (tag NAME),
-           (and ...), (or ...), and (not ...).  A due card belongs to
-           the first matching group.
-  :order   optional ordering, either :shuffle or (FIELD DIRECTION) where
-           FIELD is :due, :added, :last-review, :stability or
-           :difficulty and DIRECTION is :asc or :desc.
-  :limit   optional daily cap N, minus cards handed out today (0 pauses).
-  :spread  when non-nil, interleave evenly into the queue built so far.
-
-See docs/customization.md for examples."
+:filter  required filter expression, built from (state STATE...) with
+         STATE in (:new :learning :relearning :review), (tag NAME),
+         (and ...), (or ...), and (not ...).  A due card belongs to
+         the first matching group.
+:order   optional ordering, either :shuffle or (FIELD DIRECTION) where
+         FIELD is :due, :added, :last-review, :stability or
+         :difficulty and DIRECTION is :asc or :desc.
+:limit   optional daily cap N, minus cards handed out today (0 pauses).
+:spread  when non-nil, interleave evenly into the queue built so far."
   :type '(repeat
           (plist :options
                  ((:filter sexp)
@@ -473,8 +471,8 @@ Return a plist with :queue and :limited."
 (defun decklet-review--build-queue (&optional time)
   "Build the review queue for TIME.
 Return a plist with keys:
-  :queue    ordered cards offered by `decklet-review-order'
-  :limited  non-nil when a daily limit held cards back"
+:queue    ordered cards offered by `decklet-review-order'
+:limited  non-nil when a daily limit held cards back"
   (decklet-review--validate-order decklet-review-order)
   (let* ((now (or time (current-time)))
          (day-start (decklet-day-start-time now))
