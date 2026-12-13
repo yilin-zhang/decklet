@@ -4,8 +4,8 @@
 
 ;;; Commentary:
 
-;; Shared settings, palette faces, tag and text helpers, lifecycle
-;; hooks, and sidecar file naming.
+;; Shared settings, palette faces, tag and text helpers, and lifecycle
+;; hooks.
 
 ;;; Code:
 
@@ -177,16 +177,6 @@ Events are discarded if BODY exits with an error."
            ,@body)
        (pcase-dolist (`(,hook . ,reversed-events) (nreverse decklet--batched-events))
          (decklet-run-hook-isolated hook (nreverse reversed-events))))))
-
-;; Per-card files.  Extensions name them by card id, which survives
-;; renames.  Words make bad file names, since "Polish" and "polish"
-;; are two cards but one file on a case-insensitive file system.
-
-(defun decklet-card-sidecar-file (directory card-id extension)
-  "Return CARD-ID's file with EXTENSION under DIRECTORY.
-The file need not exist.  This is the shared naming scheme for
-per-card files kept by extensions."
-  (expand-file-name (format "%d.%s" card-id extension) directory))
 
 (provide 'decklet-core)
 ;;; decklet-core.el ends here

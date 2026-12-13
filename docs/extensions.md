@@ -71,9 +71,9 @@ Use `(decklet-db-file)` and `(decklet-review-log-file)` for the active data
 files, and `(decklet-session-active-p)` to check if a session or DB connection
 is open.
 
-Use `(decklet-card-sidecar-file DIRECTORY CARD-ID EXTENSION)` to build
-`DIRECTORY/CARD-ID.EXTENSION`. Keying by card id survives renames and avoids
-collisions like `Polish` vs `polish` on case-insensitive file systems.
+Name per-card files by card id, such as `DIRECTORY/CARD-ID.EXTENSION`. Keying
+by card id survives renames and avoids collisions like `Polish` vs `polish` on
+case-insensitive file systems.
 
 ### Connection
 
@@ -207,9 +207,9 @@ shows `[IMG]` during review:
   :group 'decklet)
 
 (defun my/decklet-image-path (card-id)
-  (decklet-card-sidecar-file
-   (expand-file-name my/decklet-image-dir decklet-directory)
-   card-id "png"))
+  (expand-file-name
+   (format "%d.png" card-id)
+   (expand-file-name my/decklet-image-dir decklet-directory)))
 
 (defun my/decklet-image-delete (events)
   (dolist (event events)

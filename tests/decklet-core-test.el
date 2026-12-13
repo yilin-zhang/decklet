@@ -18,9 +18,5 @@
                                  '((:card-id 42))))
     (should (equal seen '((:card-id 42))))))
 
-(ert-deftest decklet-test-core-card-sidecar-file-keys-by-id ()
-  "Per-card files are named by card id, so case variants get distinct files."
-  (should (equal "/media/42.png" (decklet-card-sidecar-file "/media/" 42 "png"))))
-
 (provide 'decklet-core-test)
 ;;; decklet-core-test.el ends here
