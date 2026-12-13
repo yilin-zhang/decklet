@@ -154,34 +154,29 @@ Every subscriber runs.  An error from one is reported as a warning."
      nil)
    args))
 
-(defvar decklet--event-batch nil
-  "Non-nil inside `decklet-with-batched-events', holding buffered events.
-Its car is an alist of (HOOK . REVERSED-EVENTS) in newest-hook-first order.")
+(defvar decklet--batching nil
+  "Non-nil inside `decklet-with-batched-events'.")
+
+(defvar decklet--batched-events nil
+  "Alist of (HOOK . REVERSED-EVENTS) buffered by the current batch.")
 
 (defun decklet-fire-one-card-event (hook &rest plist)
   "Fire HOOK with a one-element event list built from PLIST.
 Inside `decklet-with-batched-events', buffer the event until exit."
-  (if decklet--event-batch
-      (if-let* ((cell (assq hook (car decklet--event-batch))))
-          (push plist (cdr cell))
-        (push (list hook plist) (car decklet--event-batch)))
+  (if decklet--batching
+      (push plist (alist-get hook decklet--batched-events))
     (decklet-run-hook-isolated hook (list plist))))
 
 (defmacro decklet-with-batched-events (&rest body)
   "Run BODY while buffering lifecycle hook events, then flush each hook once.
-Events are discarded if BODY exits with an error.  Nested calls buffer into
-the outermost batch."
+Events are discarded if BODY exits with an error."
   (declare (indent 0) (debug t))
-  (let ((outer (make-symbol "outer"))
-        (batch (make-symbol "batch")))
-    `(let* ((,outer (null decklet--event-batch))
-            (,batch (or decklet--event-batch (list nil)))
-            (decklet--event-batch ,batch))
-       (prog1 (progn ,@body)
-         (when ,outer
-           (let ((decklet--event-batch nil))
-             (pcase-dolist (`(,hook . ,events) (nreverse (car ,batch)))
-               (decklet-run-hook-isolated hook (nreverse events)))))))))
+  `(let ((decklet--batched-events nil))
+     (prog1
+         (let ((decklet--batching t))
+           ,@body)
+       (pcase-dolist (`(,hook . ,reversed-events) (nreverse decklet--batched-events))
+         (decklet-run-hook-isolated hook (nreverse reversed-events))))))
 
 ;; Per-card files.  Extensions name them by card id, which survives
 ;; renames.  Words make bad file names, since "Polish" and "polish"
