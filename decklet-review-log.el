@@ -80,14 +80,14 @@ NEW-META are the card meta before and after the rating."
                        :t review-ts
                        :word word
                        :grade grade
-                       :pre_state (decklet-fsrs-state-string
+                       :pre_state (decklet-state->string
                                    (decklet-card-meta-state old-meta))
                        :pre_effective_state
-                       (decklet-fsrs-state-string
+                       (decklet-state->string
                         (decklet-card-meta-effective-state old-meta))
                        :pre_stability (decklet-card-meta-stability old-meta)
                        :pre_difficulty (decklet-card-meta-difficulty old-meta)
-                       :post_state (decklet-fsrs-state-string
+                       :post_state (decklet-state->string
                                     (decklet-card-meta-state new-meta))
                        :post_stability (decklet-card-meta-stability new-meta)
                        :post_difficulty (decklet-card-meta-difficulty new-meta)

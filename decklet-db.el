@@ -57,7 +57,7 @@ Text is normalized when written, so it is taken as stored."
             :last-review last-review
             :due due
             :archived-at archived-at
-            :state (decklet--normalize-fsrs-state state)
+            :state (decklet-string->state state)
             :step step
             :stability stability
             :difficulty difficulty
@@ -222,7 +222,7 @@ Wrap one-shot calls outside a session in `decklet-with-db'."
          (decklet-card-meta-added-date card-meta)
          (decklet-card-meta-last-review card-meta)
          (decklet-card-meta-due card-meta)
-         (decklet-fsrs-state-string (decklet-card-meta-state card-meta))
+         (decklet-state->string (decklet-card-meta-state card-meta))
          (decklet-card-meta-step card-meta)
          (decklet-card-meta-stability card-meta)
          (decklet-card-meta-difficulty card-meta))))
@@ -244,7 +244,7 @@ Other columns on the row are left unchanged."
    (list (decklet-card-meta-added-date card-meta)
          (decklet-card-meta-last-review card-meta)
          (decklet-card-meta-due card-meta)
-         (decklet-fsrs-state-string (decklet-card-meta-state card-meta))
+         (decklet-state->string (decklet-card-meta-state card-meta))
          (decklet-card-meta-step card-meta)
          (decklet-card-meta-stability card-meta)
          (decklet-card-meta-difficulty card-meta)
@@ -284,9 +284,9 @@ Other columns on the row are left unchanged."
 
 (defun decklet-db--filter-sql (filter)
   "Return (SQL . PARAMS) for FILTER."
-  (let ((s-review (decklet-fsrs-state-string :review))
-        (s-learning (decklet-fsrs-state-string :learning))
-        (s-relearning (decklet-fsrs-state-string :relearning)))
+  (let ((s-review (decklet-state->string :review))
+        (s-learning (decklet-state->string :learning))
+        (s-relearning (decklet-state->string :relearning)))
     (pcase filter
       ('review
        (list " WHERE archived_at IS NULL AND state = ?" s-review))
@@ -352,10 +352,10 @@ never reviewed."
                              AND due < ?)
                          OR (last_review IS NULL AND due < ?))
                   ORDER BY card_id;"
-                (list (decklet-fsrs-state-string :learning)
-                      (decklet-fsrs-state-string :relearning)
+                (list (decklet-state->string :learning)
+                      (decklet-state->string :relearning)
                       now-ts day-start-ts day-end-ts
-                      (decklet-fsrs-state-string :review) day-start-ts day-end-ts
+                      (decklet-state->string :review) day-start-ts day-end-ts
                       day-end-ts))))
     (mapcar (pcase-lambda (`(,card-id ,due ,added ,last-review
                                       ,stability ,difficulty ,state))
@@ -363,7 +363,7 @@ never reviewed."
                     :last-review last-review :stability stability
                     :difficulty difficulty
                     :effective-state (decklet-card-effective-state
-                                      (decklet--normalize-fsrs-state state)
+                                      (decklet-string->state state)
                                       last-review)))
             rows)))
 
@@ -381,8 +381,8 @@ never reviewed."
                AND due > ?
                AND due < ?;"
            (list (decklet--now (decklet-day-start-time now))
-                 (decklet-fsrs-state-string :learning)
-                 (decklet-fsrs-state-string :relearning)
+                 (decklet-state->string :learning)
+                 (decklet-state->string :relearning)
                  (decklet--now now)
                  (decklet--now
                   (decklet--next-day-start-time now)))))))

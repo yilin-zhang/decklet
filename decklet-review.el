@@ -430,7 +430,7 @@ TAG-MAP maps card ids to tag lists, or nil."
     (dolist (rating ratings)
       ;; Route each rating by the card's state before that rating happened.
       (let* ((card-id (plist-get rating :card_id))
-             (pre-state (decklet--normalize-fsrs-state
+             (pre-state (decklet-string->state
                          (plist-get rating :pre_effective_state)))
              (group-idx (decklet-review--find-group
                          groups tag-map card-id pre-state)))

@@ -164,7 +164,7 @@ Refreshing it while unselected would move point off the user's row.")
                                  (:new 'decklet-edit-state-new-face)
                                  (:review 'decklet-edit-state-review-face)
                                  (_ 'decklet-edit-state-learning-face)))
-                         (text (decklet-fsrs-state-string state)))
+                         (text (decklet-state->string state)))
                     (propertize text 'face face))))
    (list :name "Added" :width 20 :sort 'desc
          :value (decklet-edit--timestamp-formatter :added))

@@ -90,12 +90,12 @@ The result is one of `:new', `:learning', `:relearning', or `:review'."
          (when decklet-fsrs-parameters
            (list :parameters decklet-fsrs-parameters))))
 
-(defun decklet--normalize-fsrs-state (state)
-  "Normalize STATE string into an FSRS keyword."
-  (intern (concat ":" state)))
+(defun decklet-string->state (string)
+  "Return the FSRS state keyword stored as STRING."
+  (intern (concat ":" string)))
 
-(defun decklet-fsrs-state-string (state)
-  "Return the serialized string representation of STATE."
+(defun decklet-state->string (state)
+  "Return the text form of FSRS STATE for storage."
   (substring (symbol-name state) 1))
 
 (defun decklet--rollover-time-on-relative-date (time day-offset)
