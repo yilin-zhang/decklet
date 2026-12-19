@@ -38,6 +38,12 @@ Each entry is (NAME . URL), where URL expects a single %s for the word."
   (unless decklet-lookup-providers
     (user-error "No lookup providers configured; set `decklet-lookup-providers'")))
 
+(defun decklet-lookup--default-provider ()
+  "Return the default provider name, falling back to the first configured one."
+  (if (assoc decklet-lookup-default-provider decklet-lookup-providers)
+      decklet-lookup-default-provider
+    (caar decklet-lookup-providers)))
+
 (defun decklet-lookup (word &optional provider)
   "Look up WORD in the browser using PROVIDER.
 PROVIDER should be a key in `decklet-lookup-providers'.
@@ -61,8 +67,7 @@ When WORD or PROVIDER is nil, prompt for them."
   (interactive (list nil nil))
   (decklet-lookup--ensure-providers)
   (let* ((word (or word (decklet-prompt-word "Lookup word: ")))
-         (default (or decklet-lookup-default-provider
-                      (caar decklet-lookup-providers)))
+         (default (decklet-lookup--default-provider))
          (provider (or provider
                        (completing-read "Lookup provider: "
                                         (mapcar #'car decklet-lookup-providers)
@@ -73,8 +78,7 @@ When WORD or PROVIDER is nil, prompt for them."
   "Prompt and set `decklet-lookup-default-provider'."
   (interactive)
   (decklet-lookup--ensure-providers)
-  (let* ((default (or decklet-lookup-default-provider
-                      (caar decklet-lookup-providers)))
+  (let* ((default (decklet-lookup--default-provider))
          (provider (completing-read "Default lookup provider: "
                                     (mapcar #'car decklet-lookup-providers)
                                     nil t nil nil default)))
