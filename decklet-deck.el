@@ -74,7 +74,8 @@ finally reads from the minibuffer."
             region)))
       (when-let* ((fn decklet-context-card-id-function)
                   (card-id (funcall fn)))
-        (decklet-get-card-word card-id))
+        (decklet-with-db
+          (decklet-get-card-word card-id)))
       (let ((input (string-trim
                     (read-string (or prompt "Word: ")
                                  (thing-at-point 'word t)))))

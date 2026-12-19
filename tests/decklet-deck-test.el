@@ -110,9 +110,11 @@ Only a failed DB write retires the freshly written log record."
   (decklet-test--with-temp-db
     (let ((id (plist-get (decklet-add-card "amber") :card-id)))
       ;; Custom buffer setting `decklet-context-card-id-function'.
+      (decklet-db--disconnect)
       (with-temp-buffer
         (setq-local decklet-context-card-id-function (lambda () id))
         (should (equal "amber" (decklet-prompt-word)))
+        (should-not (decklet-session-active-p))
         ;; Non-blank active region wins; whitespace-only region falls through.
         (let ((transient-mark-mode t))
           (insert "  topaz  ")
