@@ -8,6 +8,7 @@
 
 ;;; Code:
 
+(require 'parse-time)
 (require 'seq)
 
 (require 'decklet-core)
@@ -99,21 +100,25 @@ are snapshots of the same state."
        (signal (car err) (cdr err))))
     (decklet-backup--prune-pairs)))
 
+(defun decklet-backup--file-timestamp (db-backup)
+  "Return the UTC timestamp string embedded in DB-BACKUP's filename, or nil."
+  (when db-backup
+    (let ((name (file-name-nondirectory db-backup))
+          (pattern (decklet-backup--file-pattern
+                    (file-name-base (decklet-db-file)) "sqlite")))
+      (when (string-match pattern name)
+        (match-string 1 name)))))
+
 (defun decklet-backup--matching-log-file (db-backup)
   "Return the review-log backup paired with DB-BACKUP, or nil."
-  (let* ((db-file (decklet-db-file))
-         (log-file (decklet-review-log-file))
-         (name (file-name-nondirectory db-backup))
-         (timestamp (and (string-match (decklet-backup--file-pattern
-                                        (file-name-base db-file) "sqlite")
-                                       name)
-                         (match-string 1 name)))
-         (candidate (expand-file-name
-                     (decklet-backup--file-name
-                      (file-name-base log-file)
-                      (file-name-extension log-file)
-                      timestamp)
-                     (decklet-backup--directory))))
+  (when-let* ((timestamp (decklet-backup--file-timestamp db-backup))
+              (log-file (decklet-review-log-file))
+              (candidate (expand-file-name
+                          (decklet-backup--file-name
+                           (file-name-base log-file)
+                           (file-name-extension log-file)
+                           timestamp)
+                          (decklet-backup--directory))))
     (and (file-exists-p candidate) candidate)))
 
 (defun decklet-backup--prune-pairs ()
@@ -172,6 +177,12 @@ chronological order."
     (when (file-directory-p backup-dir)
       (sort (directory-files backup-dir t pattern) #'string>))))
 
+(defun decklet-backup--choice-label (db-backup)
+  "Return a unique local-time label for DB-BACKUP from its filename timestamp."
+  (format-time-string
+   "%Y-%m-%d %H:%M:%S %z"
+   (parse-iso8601-time-string (decklet-backup--file-timestamp db-backup))))
+
 (defun decklet-backup--read-choice (choices default-choice)
   "Read a backup from CHOICES with DEFAULT-CHOICE, keeping newest-first order."
   (let ((table (lambda (string pred action)
@@ -226,11 +237,7 @@ Meant for session start and quit hooks."
     (unless files
       (user-error "No backups found in %s" (decklet-backup--directory)))
     (let* ((choices (mapcar (lambda (file)
-                              (cons (format-time-string
-                                     "%Y-%m-%d %H:%M:%S"
-                                     (file-attribute-modification-time
-                                      (file-attributes (file-truename file))))
-                                    file))
+                              (cons (decklet-backup--choice-label file) file))
                             files))
            (default-choice (caar choices))
            (selection (decklet-backup--read-choice choices default-choice))

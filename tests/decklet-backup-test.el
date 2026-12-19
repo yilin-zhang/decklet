@@ -69,14 +69,17 @@ backup can be restored."
 
 ;;; Restore
 
-(defun decklet-backup-test--seed-pair (backup-dir &optional db-body log-body)
+(defun decklet-backup-test--seed-pair
+    (backup-dir &optional db-body log-body timestamp)
   "Write a timestamped backup pair in BACKUP-DIR with DB-BODY and LOG-BODY.
-When LOG-BODY is `:omit', skip writing the review-log backup."
+When LOG-BODY is `:omit', skip writing the review-log backup.
+TIMESTAMP defaults to \"20260101T010101Z\"."
   (make-directory backup-dir t)
-  (let ((db-backup (expand-file-name "decklet-20260101T010101Z.sqlite"
-                                     backup-dir))
-        (log-backup (expand-file-name "review-log-20260101T010101Z.jsonl"
-                                      backup-dir)))
+  (let* ((stamp (or timestamp "20260101T010101Z"))
+         (db-backup (expand-file-name (format "decklet-%s.sqlite" stamp)
+                                      backup-dir))
+         (log-backup (expand-file-name (format "review-log-%s.jsonl" stamp)
+                                       backup-dir)))
     (decklet-test--touch db-backup (or db-body "backup-payload"))
     (set-file-times db-backup (date-to-time "2026-01-01T01:01:01Z"))
     (unless (eq log-body :omit)
@@ -159,6 +162,27 @@ backup missing its paired review log."
       (should (string= "current-db" (decklet-test--file-string db-file)))
       (should (string= "current-log"
                        (decklet-test--file-string log-file))))))
+
+(ert-deftest decklet-test-backup-restore-distinguishes-same-mtime-backups ()
+  "Backups with identical file mtimes stay distinct and individually restorable."
+  (decklet-test--with-temp-db
+    (let ((backup-dir (decklet-backup--directory))
+          seen-choices)
+      (decklet-backup-test--seed-pair
+       backup-dir "older-db" "older-log" "20260101T010101Z")
+      (decklet-backup-test--seed-pair
+       backup-dir "newer-db" "newer-log" "20260101T020202Z")
+      (cl-letf (((symbol-function 'decklet-backup--read-choice)
+                 (lambda (choices _default)
+                   (setq seen-choices choices)
+                   (caadr choices)))
+                ((symbol-function 'yes-or-no-p) (lambda (_p) t)))
+        (decklet-db-restore))
+      (should (= 2 (length seen-choices)))
+      (should-not (equal (caar seen-choices) (caadr seen-choices)))
+      (should (string= "older-db" (decklet-test--file-string (decklet-db-file))))
+      (should (string= "older-log"
+                       (decklet-test--file-string (decklet-review-log-file)))))))
 
 (provide 'decklet-backup-test)
 ;;; decklet-backup-test.el ends here
