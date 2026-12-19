@@ -75,10 +75,11 @@ malformed line."
         (unless current-card (user-error "Hint line must follow a word: %s" line))
         (let ((hint (string-trim (substring line 1))))
           (unless (string-empty-p hint)
-            (plist-put current-card :hint
-                       (if (plist-get current-card :hint)
-                           (concat (plist-get current-card :hint) "\n" hint)
-                         hint)))))
+            (setq current-card
+                  (plist-put current-card :hint
+                             (if (plist-get current-card :hint)
+                                 (concat (plist-get current-card :hint) "\n" hint)
+                               hint))))))
        ((string-prefix-p ":" line)
         (unless current-card (user-error "Tag line must follow a word: %s" line))
         (let ((tags (mapcar
@@ -87,8 +88,10 @@ malformed line."
                          (user-error "Expected :tag token, got: %s" token))
                        (substring token 1))
                      (split-string line "[[:space:]]+" t))))
-          (plist-put current-card :tags
-                     (decklet-normalize-tags (append (plist-get current-card :tags) tags)))))
+          (setq current-card
+                (plist-put current-card :tags
+                           (decklet-normalize-tags
+                            (append (plist-get current-card :tags) tags))))))
        (t
         (when current-card (push current-card cards))
         (setq current-card (list :word line :hint nil)))))
@@ -107,6 +110,9 @@ malformed line."
 Each lifecycle hook fires once with the events of the whole batch."
   (interactive nil decklet-batch-add-mode)
   (let* ((batch-buffer (current-buffer))
+         ;; Capture the buffer-local callback up front because lifecycle
+         ;; hooks may change the current buffer before it runs.
+         (on-confirm decklet-batch--on-confirm)
          (narrowed (buffer-narrowed-p))
          (done t))
     (decklet-with-db
@@ -139,8 +145,8 @@ Each lifecycle hook fires once with the events of the whole batch."
             (delete-region (point-min) (point-max))
             (widen)
             (setq done (string-blank-p (buffer-string)))))
-        (when (and done decklet-batch--on-confirm)
-          (funcall decklet-batch--on-confirm
+        (when (and done on-confirm)
+          (funcall on-confirm
                    (mapcar (lambda (card) (plist-get card :word)) cards)))
         (message "Imported %d: %d added, %d refreshed, %d already existed%s"
                  (length cards) added-count refreshed-count existing-count
