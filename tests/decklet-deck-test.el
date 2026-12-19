@@ -19,6 +19,13 @@
         (should-not (decklet-set-card-back id "old back")))
       (should (equal (mapcar (lambda (e) (plist-get e :field)) events) '(hint back))))))
 
+(ert-deftest decklet-test-deck-prompt-set-word-rejects-missing-card ()
+  "Prompting to rename a missing card signals `user-error' before prompting."
+  (decklet-test--with-temp-db
+    (cl-letf (((symbol-function 'read-string)
+               (lambda (&rest _) (error "Should not prompt for missing card"))))
+      (should-error (decklet-prompt-set-word 999999) :type 'user-error))))
+
 ;;; Card identity
 
 (ert-deftest decklet-test-deck-add-card-refresh-preserves-id ()

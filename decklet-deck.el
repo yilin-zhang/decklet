@@ -227,7 +227,7 @@ Return non-nil when the stored value changed."
 (defun decklet-prompt-set-word (card-id)
   "Prompt for a new word for CARD-ID and rename if changed.
 Return the (possibly updated) word."
-  (let* ((word (decklet-get-card-word card-id))
+  (let* ((word (plist-get (decklet-require-card card-id) :word))
          (new-word (read-string (format "Word (%s): " word) word)))
     (if (string-equal new-word word)
         word
